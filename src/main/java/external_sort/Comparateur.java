@@ -66,50 +66,50 @@ class Comparateur implements Comparator<String[]> {
     // -------------- Comparison Logic -----------------
 
     @Override
-    public int compare(String[] t1, String[] t2) {
-        for (int k = 0; k < indices.length; k++) {
-            int index = indices[k];
-            Type type = types[k];
+    public int compare(String[] nuplet1, String[] nuplet2) {
+        for (int position = 0; position < indices.length; position++) {
+            int indiceColonne = indices[position];
+            Type type = types[position];
 
-            String a = normaliser(t1[index]);
-            String b = normaliser(t2[index]);
+            String valeur1 = normaliser(nuplet1[indiceColonne]);
+            String valeur2 = normaliser(nuplet2[indiceColonne]);
 
-            int c = comparerValeurs(a, b, type);
+            int resultat = comparerValeurs(valeur1, valeur2, type);
 
-            if (c != 0)
-                return c;
+            if (resultat != 0)
+                return resultat;
         }
         return 0;
     }
 
     // -------------- Comparison Helpers -----------------
 
-    private static int comparerValeurs(String a, String b, Type type) {
-        if (a.isEmpty() && b.isEmpty())
+    private static int comparerValeurs(String valeur1, String valeur2, Type type) {
+        if (valeur1.isEmpty() && valeur2.isEmpty())
             return 0;
-        if (a.isEmpty())
+        if (valeur1.isEmpty())
             return -1;
-        if (b.isEmpty())
+        if (valeur2.isEmpty())
             return 1;
 
         return switch (type) {
-            case TXT -> a.compareTo(b);
-            case NUM, AUTO -> compareNumeriqueOuLex(a, b);
+            case TXT -> valeur1.compareTo(valeur2);
+            case NUM, AUTO -> compareNumeriqueOuLex(valeur1, valeur2);
         };
     }
 
     /** Compare numériquement (long). Suppose a et b numériques. */
-    private static int compareNumerique(String a, String b) {
-        long la = Long.parseLong(a);
-        long lb = Long.parseLong(b);
-        return Long.compare(la, lb);
+    private static int compareNumerique(String valeur1, String valeur2) {
+        long nombre1 = Long.parseLong(valeur1);
+        long nombre2 = Long.parseLong(valeur2);
+        return Long.compare(nombre1, nombre2);
     }
 
     /** Si les deux valeurs sont numériques => numérique, sinon lexicographique. */
-    private static int compareNumeriqueOuLex(String a, String b) {
-        if (estNumerique(a) && estNumerique(b))
-            return compareNumerique(a, b);
-        return a.compareTo(b); // fallback
+    private static int compareNumeriqueOuLex(String valeur1, String valeur2) {
+        if (estNumerique(valeur1) && estNumerique(valeur2))
+            return compareNumerique(valeur1, valeur2);
+        return valeur1.compareTo(valeur2); // fallback
     }
 
     // -------------- Value Normalization -----------------
@@ -124,10 +124,10 @@ class Comparateur implements Comparator<String[]> {
      * Retourne vrai si la chaîne ne contient que des chiffres 0-9 (pas de signe,
      * pas d’espace).
      */
-    private static boolean estNumerique(String s) {
-        for (int i = 0; i < s.length(); i++) {
-            char ch = s.charAt(i);
-            if (ch < '0' || ch > '9')
+    private static boolean estNumerique(String valeur) {
+        for (int i = 0; i < valeur.length(); i++) {
+            char caractere = valeur.charAt(i);
+            if (caractere < '0' || caractere > '9')
                 return false;
         }
         return true;
@@ -135,11 +135,11 @@ class Comparateur implements Comparator<String[]> {
 
     // -------------- Constructor Helpers -----------------
 
-    private static Type[] typesAuto(int n) {
-        Type[] arr = new Type[n];
-        for (int i = 0; i < n; i++)
-            arr[i] = Type.AUTO;
-        return arr;
+    private static Type[] typesAuto(int taille) {
+        Type[] types = new Type[taille];
+        for (int i = 0; i < taille; i++)
+            types[i] = Type.AUTO;
+        return types;
     }
 
 }
