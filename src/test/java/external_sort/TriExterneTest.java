@@ -4,6 +4,7 @@ package external_sort;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -217,6 +218,81 @@ class TriExterneTest {
         };
 
         assertArrayEquals(expected, sorter.comparateur.types);
+    }
+
+    // ---------- Tests: Input Validation -----------
+
+    @Test
+    void rejectMissingCsvFile() {
+        Path file = tempDir.resolve("missing.csv");
+
+        assertThrows(FileNotFoundException.class, () -> new TriExterne(file.toString(), new String[] { "City" }));
+    }
+
+    @Test
+    void rejectEmptyCsvFile() throws IOException {
+        Path file = createCsv("");
+
+        assertThrows(IOException.class, () -> new TriExterne(file.toString(), new String[] { "City" }));
+    }
+
+    @Test
+    void rejectUnknownColumn() throws IOException {
+        Path file = createCsv("Id;City;Population\n1;Paris;200\n");
+
+        assertThrows(RuntimeException.class, () -> new TriExterne(file.toString(), new String[] { "Country" }));
+    }
+
+    @Test
+    void rejectUnknownSecondaryColumn() throws IOException {
+        Path file = createCsv("Id;City;Population\n1;Paris;200\n");
+
+        assertThrows(RuntimeException.class, () -> new TriExterne(
+                file.toString(),
+                new String[] { "City", "Country" }));
+    }
+
+    @Test
+    void rejectFewerTypesThanColumns() throws IOException {
+        Path file = createCsv("Id;City;Population\n1;Paris;200\n");
+
+        assertThrows(IllegalArgumentException.class, () -> new TriExterne(
+                file.toString(),
+                new String[] { "City", "Population" },
+                "TXT"));
+    }
+
+    @Test
+    void rejectMoreTypesThanColumns() throws IOException {
+        Path file = createCsv("Id;City;Population\n1;Paris;200\n");
+
+        assertThrows(IllegalArgumentException.class, () -> new TriExterne(
+                file.toString(),
+                new String[] { "City" },
+                "TXT;NUM"));
+    }
+
+    @Test
+    void rejectUnknownComparisonType() throws IOException {
+        Path file = createCsv("Id;City;Population\n1;Paris;200\n");
+
+        assertThrows(IllegalArgumentException.class, () -> new TriExterne(
+                file.toString(),
+                new String[] { "City" },
+                "INVALID"));
+    }
+
+    @Test
+    void acceptCsvContainingOnlyHeader() throws IOException {
+        Path file = createCsv("Id;City;Population\n");
+
+        TriExterne sorter = new TriExterne(
+                file.toString(),
+                new String[] { "City" });
+
+        assertArrayEquals(
+                new String[] { "Id", "City", "Population" },
+                sorter.entete);
     }
 
     // ---------- Helpers -----------
