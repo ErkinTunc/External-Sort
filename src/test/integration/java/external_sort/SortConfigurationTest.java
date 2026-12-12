@@ -25,7 +25,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
 
         String[] expected = { "Id", "City", "Population" };
 
-        assertArrayEquals(expected, sorter.entete);
+        assertArrayEquals(expected, sorter.header);
     }
 
     @Test
@@ -66,7 +66,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
 
         int[] expected = { 2, 1 };
 
-        assertArrayEquals(expected, sorter.comparateur.columnIndices);
+        assertArrayEquals(expected, sorter.comparator.columnIndices);
     }
 
     @Test
@@ -103,7 +103,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
                 Comparateur.Type.AUTO
         };
 
-        assertArrayEquals(expected, sorter.comparateur.comparisonTypes);
+        assertArrayEquals(expected, sorter.comparator.comparisonTypes);
     }
 
     @Test
@@ -121,7 +121,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
                 Comparateur.Type.NUM
         };
 
-        assertArrayEquals(expected, sorter.comparateur.comparisonTypes);
+        assertArrayEquals(expected, sorter.comparator.comparisonTypes);
     }
 
     @Test
@@ -139,7 +139,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
                 Comparateur.Type.NUM
         };
 
-        assertArrayEquals(expected, sorter.comparateur.comparisonTypes);
+        assertArrayEquals(expected, sorter.comparator.comparisonTypes);
     }
 
     @Test
@@ -156,7 +156,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
                 Comparateur.Type.AUTO
         };
 
-        assertArrayEquals(expected, sorter.comparateur.comparisonTypes);
+        assertArrayEquals(expected, sorter.comparator.comparisonTypes);
     }
 
     @Test
@@ -171,7 +171,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
 
         assertEquals(
                 Comparateur.Type.AUTO,
-                sorter.comparateur.comparisonTypes[0]);
+                sorter.comparator.comparisonTypes[0]);
     }
 
     @Test
@@ -189,7 +189,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
                 Comparateur.Type.NUM
         };
 
-        assertArrayEquals(expected, sorter.comparateur.comparisonTypes);
+        assertArrayEquals(expected, sorter.comparator.comparisonTypes);
     }
 
     // -------------- Tests: Comparison Mode Validation -----------------
@@ -256,6 +256,6 @@ class SortConfigurationTest extends TriExterneTestSupport {
 
         assertArrayEquals(
                 new String[] { "Id", "City", "Population" },
-                sorter.entete);
+                sorter.header);
     }
 }

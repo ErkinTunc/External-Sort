@@ -1,4 +1,3 @@
-
 package external_sort;
 
 import org.junit.jupiter.api.AfterEach;
@@ -46,7 +45,7 @@ public abstract class TriExterneTestSupport {
             TriExterne sorter = new TriExterne(
                     file.toString(), columns, types);
 
-            sorter.trier();
+            sorter.sort();
         });
     }
 

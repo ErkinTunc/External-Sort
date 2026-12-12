@@ -3,6 +3,7 @@ package external_sort.integration;
 import external_sort.TriExterne;
 import external_sort.TriExterneTestSupport;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -12,11 +13,13 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@DisplayName("External Sort Behavior")
 class SortingBehaviorTest extends TriExterneTestSupport {
 
-    // ---------- Tests: Sorting Behavior -----------
+    // -------------- Tests: Sorting Behavior -----------------
 
     @Test
+    @DisplayName("Sort by numeric column")
     void sortByNumericColumn() throws IOException {
         Path file = createCsv(
                 "Id;City;Population\n" +
@@ -35,6 +38,7 @@ class SortingBehaviorTest extends TriExterneTestSupport {
     }
 
     @Test
+    @DisplayName("Sort by text column")
     void sortByTextColumn() throws IOException {
         Path file = createCsv(
                 "Id;City;Population\n" +
@@ -53,6 +57,7 @@ class SortingBehaviorTest extends TriExterneTestSupport {
     }
 
     @Test
+    @DisplayName("Sort by multiple columns")
     void sortByMultipleColumns() throws IOException {
         Path file = createCsv(
                 "Id;City;Population\n" +
@@ -74,7 +79,10 @@ class SortingBehaviorTest extends TriExterneTestSupport {
                 "TXT;NUM"));
     }
 
+    // -------------- Tests: Row Preservation -----------------
+
     @Test
+    @DisplayName("Preserve duplicate rows")
     void preserveDuplicateRows() throws IOException {
         Path file = createCsv(
                 "Id;City\n" +
@@ -93,6 +101,7 @@ class SortingBehaviorTest extends TriExterneTestSupport {
     }
 
     @Test
+    @DisplayName("Preserve order of an already sorted file")
     void sortAlreadySortedFile() throws IOException {
         Path file = createCsv(
                 "Id;City\n" +
@@ -110,32 +119,8 @@ class SortingBehaviorTest extends TriExterneTestSupport {
                 file, new String[] { "City" }, "TXT"));
     }
 
-    // ---------- Tests: File Handling -----------
-
     @Test
-    void produceNoOutputForHeaderOnlyFile() throws IOException {
-        Path file = createCsv("Id;City\n");
-
-        List<String> result = sortCsv(
-                file, new String[] { "Id" }, "NUM");
-
-        assertNull(result);
-    }
-
-    @Test
-    void preserveOriginalInputFile() throws IOException {
-        String content = "Id;City\n" +
-                "2;Paris\n" +
-                "1;Lyon\n";
-
-        Path file = createCsv(content);
-
-        sortCsv(file, new String[] { "Id" }, "NUM");
-
-        assertEquals(content, Files.readString(file));
-    }
-
-    @Test
+    @DisplayName("Preserve empty fields in sorted output")
     void preserveEmptyFieldsInSortedOutput() throws IOException {
         Path file = createCsv(
                 "Id;City;Population\n" +
@@ -151,7 +136,35 @@ class SortingBehaviorTest extends TriExterneTestSupport {
                 file, new String[] { "Id" }, "NUM"));
     }
 
+    // -------------- Tests: File Handling -----------------
+
     @Test
+    @DisplayName("Produce no output for a header-only file")
+    void produceNoOutputForHeaderOnlyFile() throws IOException {
+        Path file = createCsv("Id;City\n");
+
+        List<String> result = sortCsv(
+                file, new String[] { "Id" }, "NUM");
+
+        assertNull(result);
+    }
+
+    @Test
+    @DisplayName("Preserve original input file")
+    void preserveOriginalInputFile() throws IOException {
+        String content = "Id;City\n" +
+                "2;Paris\n" +
+                "1;Lyon\n";
+
+        Path file = createCsv(content);
+
+        sortCsv(file, new String[] { "Id" }, "NUM");
+
+        assertEquals(content, Files.readString(file));
+    }
+
+    @Test
+    @DisplayName("Replace existing output file")
     void replaceExistingOutputFile() throws IOException {
         Path file = createCsv(
                 "Id\n" +
@@ -169,7 +182,7 @@ class SortingBehaviorTest extends TriExterneTestSupport {
                     new String[] { "Id" },
                     "NUM");
 
-            sorter.trier();
+            sorter.sort();
         });
 
         List<String> expected = List.of(
