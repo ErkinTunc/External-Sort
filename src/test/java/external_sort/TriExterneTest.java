@@ -8,6 +8,8 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.nio.file.StandardCopyOption;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -295,11 +297,144 @@ class TriExterneTest {
                 sorter.entete);
     }
 
+    // ---------- Tests: Sorting Behavior -----------
+
+    @Test
+    void sortByNumericColumn() throws IOException {
+        Path file = createCsv(
+                "Id;City;Population\n" +
+                        "1;Paris;200\n" +
+                        "2;Lyon;10\n" +
+                        "3;Nice;100\n");
+
+        List<String> expected = List.of(
+                "Id;City;Population",
+                "2;Lyon;10",
+                "3;Nice;100",
+                "1;Paris;200");
+
+        assertEquals(expected, sortCsv(
+                file, new String[] { "Population" }, "NUM"));
+    }
+
+    @Test
+    void sortByTextColumn() throws IOException {
+        Path file = createCsv(
+                "Id;City;Population\n" +
+                        "1;Paris;200\n" +
+                        "2;Nice;100\n" +
+                        "3;Lyon;50\n");
+
+        List<String> expected = List.of(
+                "Id;City;Population",
+                "3;Lyon;50",
+                "2;Nice;100",
+                "1;Paris;200");
+
+        assertEquals(expected, sortCsv(
+                file, new String[] { "City" }, "TXT"));
+    }
+
+    @Test
+    void sortByMultipleColumns() throws IOException {
+        Path file = createCsv(
+                "Id;City;Population\n" +
+                        "1;Paris;200\n" +
+                        "2;Lyon;300\n" +
+                        "3;Paris;100\n" +
+                        "4;Lyon;50\n");
+
+        List<String> expected = List.of(
+                "Id;City;Population",
+                "4;Lyon;50",
+                "2;Lyon;300",
+                "3;Paris;100",
+                "1;Paris;200");
+
+        assertEquals(expected, sortCsv(
+                file,
+                new String[] { "City", "Population" },
+                "TXT;NUM"));
+    }
+
+    @Test
+    void preserveDuplicateRows() throws IOException {
+        Path file = createCsv(
+                "Id;City\n" +
+                        "1;Paris\n" +
+                        "2;Lyon\n" +
+                        "1;Paris\n");
+
+        List<String> expected = List.of(
+                "Id;City",
+                "2;Lyon",
+                "1;Paris",
+                "1;Paris");
+
+        assertEquals(expected, sortCsv(
+                file, new String[] { "City" }, "TXT"));
+    }
+
+    @Test
+    void sortAlreadySortedFile() throws IOException {
+        Path file = createCsv(
+                "Id;City\n" +
+                        "1;Lyon\n" +
+                        "2;Nice\n" +
+                        "3;Paris\n");
+
+        List<String> expected = List.of(
+                "Id;City",
+                "1;Lyon",
+                "2;Nice",
+                "3;Paris");
+
+        assertEquals(expected, sortCsv(
+                file, new String[] { "City" }, "TXT"));
+    }
+
     // ---------- Helpers -----------
 
     private Path createCsv(String content) throws IOException {
         Path file = tempDir.resolve("input.csv");
         return Files.writeString(file, content);
+    }
+
+    // ---------- Helpers -----------
+
+    private Path createCsv(String content) throws IOException {
+        Path file = tempDir.resolve("input.csv");
+        return Files.writeString(file, content);
+    }
+
+    private List<String> sortCsv(
+            Path file, String[] columns, String types)
+            throws IOException {
+
+        Path output = Path.of("output", "sorted.csv");
+        Path backup = tempDir.resolve("backup.csv");
+
+        boolean existingOutput = Files.exists(output);
+
+        if (existingOutput) {
+            Files.move(output, backup);
+        }
+
+        try {
+            TriExterne sorter = new TriExterne(
+                    file.toString(), columns, types);
+
+            sorter.trier();
+
+            return Files.readAllLines(output);
+        } finally {
+            if (existingOutput) {
+                Files.move(backup, output,
+                        StandardCopyOption.REPLACE_EXISTING);
+            } else {
+                Files.deleteIfExists(output);
+            }
+        }
     }
 
 }
