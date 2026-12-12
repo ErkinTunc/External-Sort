@@ -73,8 +73,8 @@ public class TriExterne {
     public static int M = 10;
     public final String[][] cache; // cache en mémoire pour stocker temporairement les lignes
     public final String path; // chemin du fichier CSV à trier
-    public final String[] entete; // liste des noms de colonnes du fichier CSV
-    public final Comparateur comparateur; // comparateur pour trier les lignes selon les colonnes demandées
+    public final String[] header; // liste des noms de colonnes du fichier CSV
+    public final Comparateur comparator; // comparateur pour trier les lignes selon les colonnes demandées
 
     private final Path runDir; // tmp/fragments/run_YYYYMMDD_HHMMSS
     private final Path outputDir; // output/
@@ -82,8 +82,8 @@ public class TriExterne {
     /**
      * Constructeur rétro-compatible : types AUTO (déduction à la volée).
      */
-    public TriExterne(String path, String[] colonnes) throws IOException {
-        this(path, colonnes, null);// null => AUTO
+    public TriExterne(String path, String[] columns) throws IOException {
+        this(path, columns, null);// null => AUTO
     }
 
     /**
@@ -98,13 +98,13 @@ public class TriExterne {
      * </p>
      * 
      * @param path     le chemin du fichier CSV à trier
-     * @param colonnes le nom des colonnes d'une table (comme dans une clause ORDER
+     * @param columns le nom des colonnes d'une table (comme dans une clause ORDER
      *                 BY en SQL)
      * @throws FileNotFoundException si le fichier n'existe pas
      * @throws IOException           si le fichier n'existe pas ou si une erreur de
      *                               lecture
      */
-    public TriExterne(String path, String[] colonnes, String typesCsvOuNull) throws IOException {
+    public TriExterne(String path, String[] columns, String typesCsv) throws IOException {
         this.path = path;
 
         try (BufferedReader headerReader = new BufferedReader(
@@ -113,56 +113,56 @@ public class TriExterne {
             if (headerLine == null) {
                 throw new IOException("Fichier CSV vide: " + path);
             }
-            this.entete = headerLine.split(";", -1);
+            this.header = headerLine.split(";", -1);
         }
 
         this.runDir = createRunDir();
         this.outputDir = Paths.get("output");
 
         // Résoudre indices
-        int[] indices = new int[colonnes.length];
-        for (int i = 0; i < colonnes.length; i++) {
-            indices[i] = -1;
-            for (int j = 0; j < entete.length; j++) {
-                if (entete[j].equals(colonnes[i])) {
-                    indices[i] = j;
+        int[] columnIndices = new int[columns.length];
+        for (int i = 0; i < columns.length; i++) {
+            columnIndices[i] = -1;
+            for (int j = 0; j < header.length; j++) {
+                if (header[j].equals(columns[i])) {
+                    columnIndices[i] = j;
                     break;
                 }
             }
-            if (indices[i] == -1)
-                throw new RuntimeException("Colonne inconnue dans l'entête: " + colonnes[i]);
+            if (columnIndices[i] == -1)
+                throw new RuntimeException("Colonne inconnue dans l'entête: " + columns[i]);
         }
 
         // Types: si null/vides => AUTO, sinon parse "NUM;TXT;..."
-        Comparateur.Type[] types;
-        if (typesCsvOuNull == null || typesCsvOuNull.trim().isEmpty()) {
-            types = new Comparateur.Type[colonnes.length];
-            Arrays.fill(types, Comparateur.Type.AUTO);
+        Comparateur.Type[] comparisonTypes;
+        if (typesCsv == null || typesCsv.trim().isEmpty()) {
+            comparisonTypes = new Comparateur.Type[columns.length];
+            Arrays.fill(comparisonTypes, Comparateur.Type.AUTO);
         } else {
-            String[] ts = Arrays.stream(typesCsvOuNull.split(";"))
+            String[] requestedTypes = Arrays.stream(typesCsv.split(";"))
                     .map(String::trim)
-                    .filter(s -> !s.isEmpty())
+                    .filter(value -> !value.isEmpty())
                     .toArray(String[]::new);
-            if (ts.length != colonnes.length) {
+            if (requestedTypes.length != columns.length) {
                 throw new IllegalArgumentException(
                         "Le nombre de types doit égaler le nombre de colonnes. Ex: \"TXT;NUM\"");
             }
-            types = new Comparateur.Type[ts.length];
-            for (int i = 0; i < ts.length; i++) {
-                String t = ts[i].trim().toUpperCase();
-                if (t.equals("NUM"))
-                    types[i] = Comparateur.Type.NUM;
-                else if (t.equals("TXT"))
-                    types[i] = Comparateur.Type.TXT;
-                else if (t.equals("AUTO") || t.isEmpty())
-                    types[i] = Comparateur.Type.AUTO;
+            comparisonTypes = new Comparateur.Type[requestedTypes.length];
+            for (int i = 0; i < requestedTypes.length; i++) {
+                String normalizedType = requestedTypes[i].trim().toUpperCase();
+                if (normalizedType.equals("NUM"))
+                    comparisonTypes[i] = Comparateur.Type.NUM;
+                else if (normalizedType.equals("TXT"))
+                    comparisonTypes[i] = Comparateur.Type.TXT;
+                else if (normalizedType.equals("AUTO") || normalizedType.isEmpty())
+                    comparisonTypes[i] = Comparateur.Type.AUTO;
                 else
-                    throw new IllegalArgumentException("Type inconnu: " + ts[i] + " (attendu NUM/TXT/AUTO)");
+                    throw new IllegalArgumentException("Type inconnu: " + requestedTypes[i] + " (attendu NUM/TXT/AUTO)");
             }
         }
 
-        this.comparateur = new Comparateur(indices, types);
-        this.cache = new String[M][entete.length];
+        this.comparator = new Comparateur(columnIndices, comparisonTypes);
+        this.cache = new String[M][header.length];
     }
 
     /**
@@ -173,47 +173,47 @@ public class TriExterne {
      * - Puis fusionne par groupes de (M-1) fragments, niveau par niveau,
      * jusqu'à obtenir un seul fragment (globalement trié).
      */
-    public void trier() throws IOException {
-        int total = creerFragmentsInitiaux(); // crée fragment_0_0.csv, fragment_0_1.csv, ...
-        int nFragments = (total + M - 1) / M; // ceil(total / M)
+    public void sort() throws IOException {
+        int totalTuples = createInitialFragments(); // crée fragment_0_0.csv, fragment_0_1.csv, ...
+        int fragmentCount = (totalTuples + M - 1) / M; // ceil(totalTuples / M)
 
         System.out.println("[Tri externe] Niveau 0 généré.");
-        System.out.println(" - N-uplets lus   : " + total);
+        System.out.println(" - N-uplets lus   : " + totalTuples);
         System.out.println(" - Taille M       : " + M);
-        System.out.println(" - #fragments     : " + nFragments);
+        System.out.println(" - #fragments     : " + fragmentCount);
 
-        if (nFragments == 0)
+        if (fragmentCount == 0)
             return; // rien à faire
 
-        int niveau = 0;
-        int courant = nFragments;
+        int level = 0;
+        int currentFragmentCount = fragmentCount;
 
         // Passes successives de fusion jusqu'à 1 fragment
-        while (courant > 1) {
-            int produits = 0;
+        while (currentFragmentCount > 1) {
+            int producedFragmentCount = 0;
 
             // Fusion par groupes de (M-1) fragments
-            for (int debut = 0; debut < courant; debut += (M - 1)) {
-                int nb = Math.min(M - 1, courant - debut);
-                // fragment_{niveau}_{debut .. debut+nb-1} -> fragment_{niveau+1}_{produits}
-                fusionGroupe(niveau, debut, nb, produits);
-                produits++;
+            for (int startIndex = 0; startIndex < currentFragmentCount; startIndex += (M - 1)) {
+                int groupSize = Math.min(M - 1, currentFragmentCount - startIndex);
+                // fragment_{level}_{startIndex .. startIndex+groupSize-1} -> fragment_{level+1}_{producedFragmentCount}
+                mergeGroup(level, startIndex, groupSize, producedFragmentCount);
+                producedFragmentCount++;
             }
 
-            System.out.println("[Fusion] Niveau " + (niveau + 1) + " : " + produits + " fragment(s) créé(s).");
+            System.out.println("[Fusion] Niveau " + (level + 1) + " : " + producedFragmentCount + " fragment(s) créé(s).");
 
             // (Optionnel) Nettoyage : supprimer les fragments du niveau courant
-            supprimerFragmentsDuNiveau(niveau, courant);
+            deleteLevelFragments(level, currentFragmentCount);
 
             // Passer au niveau suivant
-            niveau++;
-            courant = produits;
+            level++;
+            currentFragmentCount = producedFragmentCount;
 
         }
 
-        System.out.println("[Terminé] Fichier trié : " + nomDeFragment(niveau, 0));
+        System.out.println("[Terminé] Fichier trié : " + getFragmentName(level, 0));
         ensureOutputDir();
-        Path finalFragment = Paths.get(nomDeFragment(niveau, 0));
+        Path finalFragment = Paths.get(getFragmentName(level, 0));
         Path finalOutput = outputDir.resolve("sorted.csv");
         Files.copy(finalFragment, finalOutput, StandardCopyOption.REPLACE_EXISTING);
         System.out.println("[Sortie] Fichier final : " + finalOutput.toString());
@@ -223,15 +223,15 @@ public class TriExterne {
      * Supprime les fragments d'un niveau avec journalisation et quelques
      * tentatives.
      * 
-     * @param niveau le niveau des fragments à supprimer
-     * @param count  le nombre de fragments à supprimer
+     * @param level le niveau des fragments à supprimer
+     * @param fragmentCount  le nombre de fragments à supprimer
      */
-    private void supprimerFragmentsDuNiveau(int niveau, int count) {
-        for (int i = 0; i < count; i++) {
-            File temporaryFiles = new File(nomDeFragment(niveau, i));
+    private void deleteLevelFragments(int level, int fragmentCount) {
+        for (int i = 0; i < fragmentCount; i++) {
+            File temporaryFragment = new File(getFragmentName(level, i));
             boolean deleted = false;
-            for (int attempt = 0; attempt < 3 && temporaryFiles.exists(); attempt++) {
-                deleted = temporaryFiles.delete();
+            for (int attempt = 0; attempt < 3 && temporaryFragment.exists(); attempt++) {
+                deleted = temporaryFragment.delete();
                 if (deleted)
                     break;
                 // légère pause + GC pour éviter un verrouillage transitoire sous Windows
@@ -241,10 +241,10 @@ public class TriExterne {
                 } catch (InterruptedException ignore) {
                 }
             }
-            if (!deleted && temporaryFiles.exists()) {
-                System.out.println("[WARN] Non supprimé: " + temporaryFiles.getAbsolutePath()
-                        + " (exists=" + temporaryFiles.exists()
-                        + ", canWrite=" + temporaryFiles.canWrite() + ")");
+            if (!deleted && temporaryFragment.exists()) {
+                System.out.println("[WARN] Non supprimé: " + temporaryFragment.getAbsolutePath()
+                        + " (exists=" + temporaryFragment.exists()
+                        + ", canWrite=" + temporaryFragment.canWrite() + ")");
             }
         }
     }
@@ -252,65 +252,65 @@ public class TriExterne {
     /**
      * tri le cache entre les indices [0,(taille-1)]
      * <p>
-     * - Arrays.sort(array,0,taille ,comparateur) permet de trier une partie d'un
+     * - Arrays.sort(array,0,size ,comparator) permet de trier une partie d'un
      * tableau
      * </p>
      * 
-     * @param taille le nombre d'éléments à trier (<= M)
+     * @param size le nombre d'éléments à trier (<= M)
      */
-    private void trierCache(int taille) {
-        Arrays.sort(cache, 0, taille, comparateur);
+    private void sortCache(int size) {
+        Arrays.sort(cache, 0, size, comparator);
     }
 
     /**
      * écrit une ligne dans un fichier CSV pour les stocker les valeurs
      * 
-     * @param fw      le FileWriter du fichier CSV
-     * @param valeurs le nuplet (tableau de String)
+     * @param writer      le FileWriter du fichier CSV
+     * @param values le nuplet (tableau de String)
      * @throws IOException si une erreur d'écriture dans le fichier se produit
      */
-    private static void ecrireLigneCSV(FileWriter fw, String[] valeurs) throws IOException {
+    private static void writeCsvLine(FileWriter writer, String[] values) throws IOException {
         StringBuilder lineBuilder = new StringBuilder();
 
-        for (int i = 0; i < valeurs.length; i++) {
+        for (int i = 0; i < values.length; i++) {
             if (i > 0) {
                 lineBuilder.append(';');
             }
-            String value = (valeurs[i] == null) ? "" : valeurs[i];
+            String value = (values[i] == null) ? "" : values[i];
             lineBuilder.append(value);
         }
         lineBuilder.append('\n');
 
-        fw.append(lineBuilder);
+        writer.append(lineBuilder);
     }
 
     /**
-     * sauvegarde le contenu du cache[0,taille-1] dans un fichier CSV
+     * sauvegarde le contenu du cache[0,size-1] dans un fichier CSV
      * (avec taille <= M)
      * 
      * Etapes:
      * -
      * 
      * @param path   le chemin du fichier CSV
-     * @param entete la liste des noms de colonnes du fichier CSV
-     * @param taille le nombre d'éléments à sauvegarder (<= M)
+     * @param header la liste des noms de colonnes du fichier CSV
+     * @param size le nombre d'éléments à sauvegarder (<= M)
      * @throws IOException              si une erreur d'écriture dans le fichier se
      *                                  produit
      * @throws IllegalArgumentException si taille n'est pas dans l'intervalle [0,M]
      */
-    private void sauvegardeCache(String path, String[] entete, int taille) throws IOException {
+    private void saveCache(String path, String[] header, int size) throws IOException {
 
-        if (taille < 0 || taille > M) {
+        if (size < 0 || size > M) {
             throw new IllegalArgumentException("taille doit etre dans l'intervalle [0, M]");
         }
-        try (FileWriter fw = new FileWriter(path)) {
+        try (FileWriter writer = new FileWriter(path)) {
             // Ecrire Entete
-            ecrireLigneCSV(fw, entete);
+            writeCsvLine(writer, header);
 
             // Ecrire premeir n(taille) ligne
-            for (int i = 0; i < taille; i++) {
+            for (int i = 0; i < size; i++) {
                 if (cache[i] != null) {
-                    ecrireLigneCSV(fw, cache[i]);
+                    writeCsvLine(writer, cache[i]);
                 }
             }
         }
@@ -323,34 +323,34 @@ public class TriExterne {
      * @return le nombre TOTAL de n-uplets lus (hors entête)
      * @throws IOException si une erreur de lecture ou d'écriture se produit
      */
-    private int creerFragmentsInitiaux() throws IOException {
+    private int createInitialFragments() throws IOException {
         int totalTuples = 0; // demandé par l'énoncé Q9
-        int fill = 0; // nb d'éléments actuellement dans le cache
-        int numFragment = 0; // fragment_0_{numFragment}.csv
+        int cacheSize = 0; // nb d'éléments actuellement dans le cache
+        int fragmentNumber = 0; // fragment_0_{fragmentNumber}.csv
 
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(new FileInputStream(this.path), StandardCharsets.UTF_8))) {
 
             reader.readLine(); // sauter l'entête
 
-            String ligne;
-            while ((ligne = reader.readLine()) != null) {
-                cache[fill] = nupletDepuis(ligne);
-                fill++;
+            String line;
+            while ((line = reader.readLine()) != null) {
+                cache[cacheSize] = parseCsvLine(line);
+                cacheSize++;
                 totalTuples++;
 
-                if (fill == M) {
-                    trierCache(fill);
-                    String fragName = nomDeFragment(0, numFragment++);
-                    sauvegardeCache(fragName, entete, fill);
-                    fill = 0;
+                if (cacheSize == M) {
+                    sortCache(cacheSize);
+                    String fragmentName = getFragmentName(0, fragmentNumber++);
+                    saveCache(fragmentName, header, cacheSize);
+                    cacheSize = 0;
                 }
             }
 
-            if (fill > 0) {
-                trierCache(fill);
-                String fragName = nomDeFragment(0, numFragment++);
-                sauvegardeCache(fragName, entete, fill);
+            if (cacheSize > 0) {
+                sortCache(cacheSize);
+                String fragmentName = getFragmentName(0, fragmentNumber++);
+                saveCache(fragmentName, header, cacheSize);
             }
         }
 
@@ -359,99 +359,99 @@ public class TriExterne {
 
     /**
      * Fusionne un groupe de fragments:
-     * fragment_{niveau}_{debut} .. fragment_{niveau}_{debut+nombre-1}
+     * fragment_{level}_{startIndex} .. fragment_{level}_{startIndex+fragmentCount-1}
      * en un seul fragment:
-     * fragment_{niveau+1}_{outIndex}
+     * fragment_{level+1}_{outputIndex}
      *
      * Hypothèse locale : nombre <= M-1 (cache[M-1] sert de tampon).
      *
-     * @param niveau   le niveau des fragments d'entrée
-     * @param debut    l'indice du premier fragment d'entrée à fusionner
-     * @param nombre   le nombre de fragments à fusionner (<= M-1)
-     * @param outIndex l'indice du fragment de sortie au niveau (niveau+1)
+     * @param level   le niveau des fragments d'entrée
+     * @param startIndex    l'indice du premier fragment d'entrée à fusionner
+     * @param fragmentCount   le nombre de fragments à fusionner (<= M-1)
+     * @param outputIndex l'indice du fragment de sortie au niveau (niveau+1)
      * @return 1 si au moins un n-uplet a été écrit, 0 sinon
      * @throws IOException en cas d'erreur d'E/S
      */
-    private int fusionGroupe(int niveau, int debut, int nombre, int outIndex) throws IOException {
-        if (nombre <= 0)
+    private int mergeGroup(int level, int startIndex, int fragmentCount, int outputIndex) throws IOException {
+        if (fragmentCount <= 0)
             return 0;
-        if (nombre > M - 1)
+        if (fragmentCount > M - 1)
             throw new IllegalArgumentException("nombre doit être ≤ M-1");
 
         // 1) Ouvrir les fragments d'entrée
-        BufferedReader[] brs = new BufferedReader[nombre];
+        BufferedReader[] readers = new BufferedReader[fragmentCount];
         try {
-            for (int j = 0; j < nombre; j++) {
-                String inName = nomDeFragment(niveau, debut + j);
-                brs[j] = new BufferedReader(new InputStreamReader(new FileInputStream(inName), StandardCharsets.UTF_8));
+            for (int j = 0; j < fragmentCount; j++) {
+                String inputFragmentName = getFragmentName(level, startIndex + j);
+                readers[j] = new BufferedReader(new InputStreamReader(new FileInputStream(inputFragmentName), StandardCharsets.UTF_8));
             }
 
             // 2) Préparer la sortie
-            String outName = nomDeFragment(niveau + 1, outIndex);
-            try (FileWriter fw = new FileWriter(outName)) {
+            String outputFragmentName = getFragmentName(level + 1, outputIndex);
+            try (FileWriter writer = new FileWriter(outputFragmentName)) {
 
                 // Écrire l’entête en sortie
-                ecrireLigneCSV(fw, entete);
+                writeCsvLine(writer, header);
 
-                // 3) Charger le premier n-uplet de chaque entrée dans cache[0..nombre-1]
-                for (int j = 0; j < nombre; j++) {
-                    brs[j].readLine(); // sauter l’entête du fragment d’entrée
-                    String ligne = brs[j].readLine();
-                    cache[j] = (ligne == null) ? null : nupletDepuis(ligne);
+                // 3) Charger le premier n-uplet de chaque entrée dans cache[0..fragmentCount-1]
+                for (int j = 0; j < fragmentCount; j++) {
+                    readers[j].readLine(); // sauter l’entête du fragment d’entrée
+                    String line = readers[j].readLine();
+                    cache[j] = (line == null) ? null : parseCsvLine(line);
                 }
 
                 // 4) Boucle de fusion
-                boolean aEcrit = false;
+                boolean wroteTuple = false;
                 while (true) {
-                    int iMin = -1;
-                    for (int j = 0; j < nombre; j++) {
+                    int minIndex = -1;
+                    for (int j = 0; j < fragmentCount; j++) {
                         if (cache[j] == null)
                             continue;
-                        if (iMin == -1 || comparateur.compare(cache[j], cache[iMin]) < 0) {
-                            iMin = j;
+                        if (minIndex == -1 || comparator.compare(cache[j], cache[minIndex]) < 0) {
+                            minIndex = j;
                         }
                     }
-                    if (iMin == -1)
+                    if (minIndex == -1)
                         break; // toutes les entrées sont épuisées
 
                     // Utiliser la dernière case du cache (index M-1) comme tampon
-                    cache[M - 1] = cache[iMin];
+                    cache[M - 1] = cache[minIndex];
 
                     // Écrire le n-uplet minimal
-                    ecrireLigneCSV(fw, cache[M - 1]);
-                    aEcrit = true;
+                    writeCsvLine(writer, cache[M - 1]);
+                    wroteTuple = true;
 
                     // Avancer dans la source du minimum
-                    String ligne = brs[iMin].readLine();
-                    cache[iMin] = (ligne == null) ? null : nupletDepuis(ligne);
+                    String line = readers[minIndex].readLine();
+                    cache[minIndex] = (line == null) ? null : parseCsvLine(line);
                 }
 
-                return aEcrit ? 1 : 0;
+                return wroteTuple ? 1 : 0;
             }
         } finally {
             // 5) Fermer les entrées et nettoyer le cache utilisé
-            for (int j = 0; j < nombre; j++) {
-                if (brs[j] != null) {
+            for (int j = 0; j < fragmentCount; j++) {
+                if (readers[j] != null) {
                     try {
-                        brs[j].close();
+                        readers[j].close();
                     } catch (IOException ignore) {
                     }
                 }
             }
-            for (int j = 0; j < Math.min(nombre + 1, M); j++)
+            for (int j = 0; j < Math.min(fragmentCount + 1, M); j++)
                 cache[j] = null;
         }
     }
 
     private static Path createRunDir() {
-        String stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
-        Path dir = Paths.get("tmp", "fragments", "run_" + stamp);
+        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
+        Path directory = Paths.get("tmp", "fragments", "run_" + timestamp);
         try {
-            Files.createDirectories(dir);
+            Files.createDirectories(directory);
         } catch (IOException e) {
-            throw new RuntimeException("Impossible de créer le dossier run: " + dir, e);
+            throw new RuntimeException("Impossible de créer le dossier run: " + directory, e);
         }
-        return dir;
+        return directory;
     }
 
     private static void ensureOutputDir() {
@@ -469,31 +469,31 @@ public class TriExterne {
     /**
      * Nom du fichier fragment pour un niveau et un numéro donné
      * 
-     * @param niveau le niveau de fusion
-     * @param numero le numéro du fragment
+     * @param level le niveau de fusion
+     * @param fragmentNumber le numéro du fragment
      * @return le nom du fichier fragment
      */
-    private String nomDeFragment(int niveau, int numero) {
-        return runDir.resolve(String.format("fragment_%s_%s.csv", niveau, numero)).toString();
+    private String getFragmentName(int level, int fragmentNumber) {
+        return runDir.resolve(String.format("fragment_%s_%s.csv", level, fragmentNumber)).toString();
     }
 
     /**
      * Convertit une ligne CSV en un nuplet (tableau de String)
      * 
-     * @param ligne la ligne CSV
+     * @param line la ligne CSV
      * @return le nuplet (tableau de String)
      */
-    public static String[] nupletDepuis(String ligne) {
-        String[] parts = ligne.split(";", -1);
-        for (int i = 0; i < parts.length; i++)
-            parts[i] = parts[i].trim();
-        return parts;
+    public static String[] parseCsvLine(String line) {
+        String[] values = line.split(";", -1);
+        for (int i = 0; i < values.length; i++)
+            values[i] = values[i].trim();
+        return values;
     }
 
     public static void main(String[] args) throws Exception {
 
         // === test du comparateur ===
-        // testComparateur();
+        // testComparator();
 
         // exécution du tri externe
         if (args.length < 2) {
@@ -506,29 +506,29 @@ public class TriExterne {
         }
 
         // mesurer le temps d'exécution
-        long t1 = System.currentTimeMillis();
+        long startTime = System.currentTimeMillis();
 
         // lancer le tri externe
-        String fichier = args[0];
-        File inputFile = new File(fichier);
+        String inputPath = args[0];
+        File inputFile = new File(inputPath);
 
         if (!inputFile.exists() || !inputFile.isFile()) {
             throw new FileNotFoundException("Fichier introuvable: " + inputFile.getPath());
         }
 
-        String[] cols = Arrays.stream(args[1].split(";"))
+        String[] columns = Arrays.stream(args[1].split(";"))
                 .map(String::trim)
-                .filter(s -> !s.isEmpty())
+                .filter(value -> !value.isEmpty())
                 .toArray(String[]::new);
 
-        if (cols.length == 0) {
+        if (columns.length == 0) {
             throw new IllegalArgumentException("Aucune colonne valide fournie. Exemple: \"REG;COM\"");
         }
 
         // Heuristic: if user forgot columns and passed types as 2nd arg (e.g.
         // "TXT;NUM")
-        boolean looksLikeTypesOnly = Arrays.stream(cols)
-                .allMatch(s -> s.equalsIgnoreCase("TXT") || s.equalsIgnoreCase("NUM") || s.equalsIgnoreCase("AUTO"));
+        boolean looksLikeTypesOnly = Arrays.stream(columns)
+                .allMatch(value -> value.equalsIgnoreCase("TXT") || value.equalsIgnoreCase("NUM") || value.equalsIgnoreCase("AUTO"));
 
         if (looksLikeTypesOnly) {
             throw new IllegalArgumentException(
@@ -538,11 +538,11 @@ public class TriExterne {
 
         String typesCsv = (args.length >= 3) ? args[2] : null; // null => AUTO
 
-        TriExterne algo = new TriExterne(fichier, cols, typesCsv);
+        TriExterne sorter = new TriExterne(inputPath, columns, typesCsv);
 
-        algo.trier();
+        sorter.sort();
 
-        System.out.println("Temps d'éxécution : " + (System.currentTimeMillis() - t1) + "ms");
+        System.out.println("Temps d'éxécution : " + (System.currentTimeMillis() - startTime) + "ms");
 
     }
 
@@ -550,40 +550,40 @@ public class TriExterne {
      * Q4: Teste le comparateur avec une colonne (COM) puis avec deux colonnes (REG,
      * COM).
      */
-    public static void testComparateur() {
-        String[] entete = "CODREG;REG;CODDEP;CODARR;CODCAN;CODCOM;COM;PMUN;PCAP;PTOT".split(";");
+    public static void testComparator() {
+        String[] header = "CODREG;REG;CODDEP;CODARR;CODCAN;CODCOM;COM;PMUN;PCAP;PTOT".split(";");
 
         // deux lignes de données
-        String[] t1 = "84;Auvergne-Rhône-Alpes;01;1;04;009;Andert-et-Condon;326;9;335".split(";");
-        String[] t2 = "84;Auvergne-Rhône-Alpes;01;1;10;010;Anglefort;1105;17;1122".split(";");
+        String[] tuple1 = "84;Auvergne-Rhône-Alpes;01;1;04;009;Andert-et-Condon;326;9;335".split(";");
+        String[] tuple2 = "84;Auvergne-Rhône-Alpes;01;1;10;010;Anglefort;1105;17;1122".split(";");
 
         // --- Test avec une colonne (COM) ---
-        int colCom = -1;
-        for (int i = 0; i < entete.length; i++) {
-            if (entete[i].equals("COM")) {
-                colCom = i;
+        int comColumnIndex = -1;
+        for (int i = 0; i < header.length; i++) {
+            if (header[i].equals("COM")) {
+                comColumnIndex = i;
                 break;
             }
         }
-        Comparateur comp1 = new Comparateur(new int[] { colCom });
-        int res1 = comp1.compare(t1, t2);
+        Comparateur comparator1 = new Comparateur(new int[] { comColumnIndex });
+        int result1 = comparator1.compare(tuple1, tuple2);
         System.out.println(
-                "Comparaison avec COM : " + t1[colCom] + (res1 < 0 ? " < " : res1 > 0 ? " > " : " == ") + t2[colCom]);
+                "Comparaison avec COM : " + tuple1[comColumnIndex] + (result1 < 0 ? " < " : result1 > 0 ? " > " : " == ") + tuple2[comColumnIndex]);
 
         // --- Test avec deux colonnes (REG puis COM) ---
-        int colReg = -1;
-        for (int i = 0; i < entete.length; i++) {
-            if (entete[i].equals("REG")) {
-                colReg = i;
+        int regColumnIndex = -1;
+        for (int i = 0; i < header.length; i++) {
+            if (header[i].equals("REG")) {
+                regColumnIndex = i;
                 break;
             }
         }
-        Comparateur comp2 = new Comparateur(new int[] { colReg, colCom });
-        int res2 = comp2.compare(t1, t2);
+        Comparateur comparator2 = new Comparateur(new int[] { regColumnIndex, comColumnIndex });
+        int result2 = comparator2.compare(tuple1, tuple2);
         System.out.println("Comparaison avec REG, COM : "
-                + t1[colReg] + " / " + t1[colCom]
-                + (res2 < 0 ? " < " : res2 > 0 ? " > " : " == ")
-                + t2[colReg] + " / " + t2[colCom]);
+                + tuple1[regColumnIndex] + " / " + tuple1[comColumnIndex]
+                + (result2 < 0 ? " < " : result2 > 0 ? " > " : " == ")
+                + tuple2[regColumnIndex] + " / " + tuple2[comColumnIndex]);
     }
 
 }
