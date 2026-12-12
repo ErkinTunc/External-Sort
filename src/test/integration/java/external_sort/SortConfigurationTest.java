@@ -10,7 +10,7 @@ import java.nio.file.Path;
 import static org.junit.jupiter.api.Assertions.*;
 
 @DisplayName("External Sort Configuration")
-class SortConfigurationTest extends TriExterneTestSupport {
+class SortConfigurationTest extends ExternalSortTestSupport {
 
     // -------------- Tests: Constructor Initialization -----------------
 
@@ -19,7 +19,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
     void initializeHeaderFromCsvFile() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
-        TriExterne sorter = new TriExterne(
+        ExternalSort sorter = new ExternalSort(
                 file.toString(),
                 new String[] { "City" });
 
@@ -33,7 +33,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
     void preserveInputFilePath() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
-        TriExterne sorter = new TriExterne(
+        ExternalSort sorter = new ExternalSort(
                 file.toString(),
                 new String[] { "City" });
 
@@ -45,11 +45,11 @@ class SortConfigurationTest extends TriExterneTestSupport {
     void initializeCacheWithCorrectDimensions() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
-        TriExterne sorter = new TriExterne(
+        ExternalSort sorter = new ExternalSort(
                 file.toString(),
                 new String[] { "City" });
 
-        assertEquals(TriExterne.M, sorter.cache.length);
+        assertEquals(ExternalSort.M, sorter.cache.length);
         assertEquals(3, sorter.cache[0].length);
     }
 
@@ -60,7 +60,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
     void resolveColumnIndicesInRequestedOrder() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
-        TriExterne sorter = new TriExterne(
+        ExternalSort sorter = new ExternalSort(
                 file.toString(),
                 new String[] { "Population", "City" });
 
@@ -74,7 +74,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
     void rejectUnknownColumn() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
-        assertThrowsExactly(RuntimeException.class, () -> new TriExterne(file.toString(), new String[] { "Country" }));
+        assertThrowsExactly(RuntimeException.class, () -> new ExternalSort(file.toString(), new String[] { "Country" }));
     }
 
     @Test
@@ -82,7 +82,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
     void rejectUnknownSecondaryColumn() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
-        assertThrowsExactly(RuntimeException.class, () -> new TriExterne(
+        assertThrowsExactly(RuntimeException.class, () -> new ExternalSort(
                 file.toString(),
                 new String[] { "City", "Country" }));
     }
@@ -94,7 +94,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
     void useAutoModeByDefault() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
-        TriExterne sorter = new TriExterne(
+        ExternalSort sorter = new ExternalSort(
                 file.toString(),
                 new String[] { "City", "Population" });
 
@@ -111,7 +111,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
     void initializeExplicitComparisonModes() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
-        TriExterne sorter = new TriExterne(
+        ExternalSort sorter = new ExternalSort(
                 file.toString(),
                 new String[] { "City", "Population" },
                 "TXT;NUM");
@@ -129,7 +129,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
     void normalizeComparisonModeNames() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
-        TriExterne sorter = new TriExterne(
+        ExternalSort sorter = new ExternalSort(
                 file.toString(),
                 new String[] { "City", "Population" },
                 " txt ; num ");
@@ -147,7 +147,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
     void useAutoModeForBlankConfiguration() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
-        TriExterne sorter = new TriExterne(
+        ExternalSort sorter = new ExternalSort(
                 file.toString(),
                 new String[] { "City" },
                 "   ");
@@ -164,7 +164,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
     void initializeExplicitAutoMode() throws IOException {
         Path file = createCsv("Id;City\n1;Paris\n");
 
-        TriExterne sorter = new TriExterne(
+        ExternalSort sorter = new ExternalSort(
                 file.toString(),
                 new String[] { "City" },
                 "AUTO");
@@ -179,7 +179,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
     void ignoreEmptyComparisonTypes() throws IOException {
         Path file = createCsv("City;Population\nParis;200\n");
 
-        TriExterne sorter = new TriExterne(
+        ExternalSort sorter = new ExternalSort(
                 file.toString(),
                 new String[] { "City", "Population" },
                 "TXT; ;NUM");
@@ -199,7 +199,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
     void rejectFewerTypesThanColumns() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
-        assertThrows(IllegalArgumentException.class, () -> new TriExterne(
+        assertThrows(IllegalArgumentException.class, () -> new ExternalSort(
                 file.toString(),
                 new String[] { "City", "Population" },
                 "TXT"));
@@ -210,7 +210,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
     void rejectMoreTypesThanColumns() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
-        assertThrows(IllegalArgumentException.class, () -> new TriExterne(
+        assertThrows(IllegalArgumentException.class, () -> new ExternalSort(
                 file.toString(),
                 new String[] { "City" },
                 "TXT;NUM"));
@@ -221,7 +221,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
     void rejectUnknownComparisonType() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
-        assertThrows(IllegalArgumentException.class, () -> new TriExterne(
+        assertThrows(IllegalArgumentException.class, () -> new ExternalSort(
                 file.toString(),
                 new String[] { "City" },
                 "INVALID"));
@@ -234,7 +234,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
     void rejectMissingCsvFile() {
         Path file = tempDir.resolve("missing.csv");
 
-        assertThrows(FileNotFoundException.class, () -> new TriExterne(file.toString(), new String[] { "City" }));
+        assertThrows(FileNotFoundException.class, () -> new ExternalSort(file.toString(), new String[] { "City" }));
     }
 
     @Test
@@ -242,7 +242,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
     void rejectEmptyCsvFile() throws IOException {
         Path file = createCsv("");
 
-        assertThrows(IOException.class, () -> new TriExterne(file.toString(), new String[] { "City" }));
+        assertThrows(IOException.class, () -> new ExternalSort(file.toString(), new String[] { "City" }));
     }
 
     @Test
@@ -250,7 +250,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
     void acceptCsvContainingOnlyHeader() throws IOException {
         Path file = createCsv("Id;City;Population\n");
 
-        TriExterne sorter = new TriExterne(
+        ExternalSort sorter = new ExternalSort(
                 file.toString(),
                 new String[] { "City" });
 

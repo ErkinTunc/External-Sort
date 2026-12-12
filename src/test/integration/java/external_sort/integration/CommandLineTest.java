@@ -1,7 +1,7 @@
 package external_sort.integration;
 
-import external_sort.TriExterne;
-import external_sort.TriExterneTestSupport;
+import external_sort.ExternalSort;
+import external_sort.ExternalSortTestSupport;
 
 import org.junit.jupiter.api.Test;
 
@@ -12,25 +12,25 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class CommandLineTest extends TriExterneTestSupport {
+class CommandLineTest extends ExternalSortTestSupport {
 
     // ---------- Tests: Command Line Arguments -----------
 
     @Test
     void handleMissingArguments() {
-        assertDoesNotThrow(() -> TriExterne.main(new String[] {}));
+        assertDoesNotThrow(() -> ExternalSort.main(new String[] {}));
     }
 
     @Test
     void handleMissingColumnArgument() {
-        assertDoesNotThrow(() -> TriExterne.main(new String[] { "input.csv" }));
+        assertDoesNotThrow(() -> ExternalSort.main(new String[] { "input.csv" }));
     }
 
     @Test
     void rejectMissingInputFileFromCommandLine() {
         Path file = tempDir.resolve("missing.csv");
 
-        assertThrows(FileNotFoundException.class, () -> TriExterne.main(new String[] {
+        assertThrows(FileNotFoundException.class, () -> ExternalSort.main(new String[] {
                 file.toString(),
                 "Id"
         }));
@@ -38,7 +38,7 @@ class CommandLineTest extends TriExterneTestSupport {
 
     @Test
     void rejectDirectoryAsInputFile() {
-        assertThrows(FileNotFoundException.class, () -> TriExterne.main(new String[] {
+        assertThrows(FileNotFoundException.class, () -> ExternalSort.main(new String[] {
                 tempDir.toString(),
                 "Id"
         }));
@@ -48,7 +48,7 @@ class CommandLineTest extends TriExterneTestSupport {
     void rejectEmptyColumnArgument() throws IOException {
         Path file = createCsv("Id;City\n1;Paris\n");
 
-        assertThrows(IllegalArgumentException.class, () -> TriExterne.main(new String[] {
+        assertThrows(IllegalArgumentException.class, () -> ExternalSort.main(new String[] {
                 file.toString(),
                 " ; ; "
         }));
@@ -58,7 +58,7 @@ class CommandLineTest extends TriExterneTestSupport {
     void rejectComparisonTypesAsColumns() throws IOException {
         Path file = createCsv("Id;City\n1;Paris\n");
 
-        assertThrows(IllegalArgumentException.class, () -> TriExterne.main(new String[] {
+        assertThrows(IllegalArgumentException.class, () -> ExternalSort.main(new String[] {
                 file.toString(),
                 "TXT;NUM;AUTO"
         }));
@@ -71,7 +71,7 @@ class CommandLineTest extends TriExterneTestSupport {
                         "10\n" +
                         "2\n");
 
-        List<String> result = readOutputAfter(() -> assertDoesNotThrow(() -> TriExterne.main(new String[] {
+        List<String> result = readOutputAfter(() -> assertDoesNotThrow(() -> ExternalSort.main(new String[] {
                 file.toString(),
                 "Id"
         })));
@@ -92,7 +92,7 @@ class CommandLineTest extends TriExterneTestSupport {
                         "Lyon;300\n" +
                         "Paris;100\n");
 
-        List<String> result = readOutputAfter(() -> assertDoesNotThrow(() -> TriExterne.main(new String[] {
+        List<String> result = readOutputAfter(() -> assertDoesNotThrow(() -> ExternalSort.main(new String[] {
                 file.toString(),
                 " ; City ; Population ; ",
                 "TXT;NUM"
@@ -116,7 +116,7 @@ class CommandLineTest extends TriExterneTestSupport {
                         "2\n" +
                         "10\n");
 
-        List<String> result = readOutputAfter(() -> assertDoesNotThrow(() -> TriExterne.main(new String[] {
+        List<String> result = readOutputAfter(() -> assertDoesNotThrow(() -> ExternalSort.main(new String[] {
                 file.toString(),
                 "Id",
                 "TXT"

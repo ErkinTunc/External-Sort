@@ -1,7 +1,7 @@
 package external_sort.integration;
 
-import external_sort.TriExterne;
-import external_sort.TriExterneTestSupport;
+import external_sort.ExternalSort;
+import external_sort.ExternalSortTestSupport;
 
 import org.junit.jupiter.api.Test;
 
@@ -11,13 +11,13 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class FragmentMergeTest extends TriExterneTestSupport {
+class FragmentMergeTest extends ExternalSortTestSupport {
 
     // ---------- Tests: Fragment Generation -----------
 
     @Test
     void sortFileSmallerThanCache() throws IOException {
-        TriExterne.M = 3;
+        ExternalSort.M = 3;
 
         Path file = createCsv(
                 "Id\n" +
@@ -35,7 +35,7 @@ class FragmentMergeTest extends TriExterneTestSupport {
 
     @Test
     void sortFileEqualToCacheSize() throws IOException {
-        TriExterne.M = 3;
+        ExternalSort.M = 3;
 
         Path file = createCsv(
                 "Id\n" +
@@ -55,7 +55,7 @@ class FragmentMergeTest extends TriExterneTestSupport {
 
     @Test
     void sortFileLargerThanCache() throws IOException {
-        TriExterne.M = 3;
+        ExternalSort.M = 3;
 
         Path file = createCsv(
                 "Id\n" +
@@ -79,7 +79,7 @@ class FragmentMergeTest extends TriExterneTestSupport {
 
     @Test
     void mergeTwoFullFragments() throws IOException {
-        TriExterne.M = 3;
+        ExternalSort.M = 3;
 
         Path file = createCsv(
                 "Id\n" +
@@ -105,7 +105,7 @@ class FragmentMergeTest extends TriExterneTestSupport {
 
     @Test
     void mergeFragmentsAcrossMultiplePasses() throws IOException {
-        TriExterne.M = 3;
+        ExternalSort.M = 3;
 
         Path file = createCsv(
                 "Id\n" +
@@ -133,7 +133,7 @@ class FragmentMergeTest extends TriExterneTestSupport {
 
     @Test
     void preserveDuplicateValuesAcrossFragments() throws IOException {
-        TriExterne.M = 3;
+        ExternalSort.M = 3;
 
         Path file = createCsv(
                 "Id\n" +
@@ -161,7 +161,7 @@ class FragmentMergeTest extends TriExterneTestSupport {
     void preserveRelativeOrderOfEqualKeysAcrossFragments()
             throws IOException {
 
-        TriExterne.M = 3;
+        ExternalSort.M = 3;
 
         Path file = createCsv(
                 "Id;City\n" +

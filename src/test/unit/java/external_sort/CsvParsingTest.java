@@ -17,7 +17,7 @@ class CsvParsingTest {
 
         String[] expected = { "1", "Paris", "200" };
 
-        assertArrayEquals(expected, TriExterne.parseCsvLine(line));
+        assertArrayEquals(expected, ExternalSort.parseCsvLine(line));
     }
 
     @Test
@@ -27,7 +27,7 @@ class CsvParsingTest {
 
         String[] expected = { "Paris" };
 
-        assertArrayEquals(expected, TriExterne.parseCsvLine(line));
+        assertArrayEquals(expected, ExternalSort.parseCsvLine(line));
     }
 
     @Test
@@ -37,7 +37,7 @@ class CsvParsingTest {
 
         String[] expected = { "" };
 
-        assertArrayEquals(expected, TriExterne.parseCsvLine(line));
+        assertArrayEquals(expected, ExternalSort.parseCsvLine(line));
     }
 
     // -------------- Tests: Empty Field Preservation -----------------
@@ -49,7 +49,7 @@ class CsvParsingTest {
 
         String[] expected = { "1", "", "200" };
 
-        assertArrayEquals(expected, TriExterne.parseCsvLine(line));
+        assertArrayEquals(expected, ExternalSort.parseCsvLine(line));
     }
 
     @Test
@@ -59,7 +59,7 @@ class CsvParsingTest {
 
         String[] expected = { "", "Paris", "200" };
 
-        assertArrayEquals(expected, TriExterne.parseCsvLine(line));
+        assertArrayEquals(expected, ExternalSort.parseCsvLine(line));
     }
 
     @Test
@@ -69,7 +69,7 @@ class CsvParsingTest {
 
         String[] expected = { "1", "Paris", "" };
 
-        assertArrayEquals(expected, TriExterne.parseCsvLine(line));
+        assertArrayEquals(expected, ExternalSort.parseCsvLine(line));
     }
 
     // -------------- Tests: Input Normalization -----------------
@@ -81,7 +81,7 @@ class CsvParsingTest {
 
         String[] expected = { "1", "Paris", "200" };
 
-        assertArrayEquals(expected, TriExterne.parseCsvLine(line));
+        assertArrayEquals(expected, ExternalSort.parseCsvLine(line));
     }
 
     @Test
@@ -91,7 +91,7 @@ class CsvParsingTest {
 
         String[] expected = { "1", "New York", "200" };
 
-        assertArrayEquals(expected, TriExterne.parseCsvLine(line));
+        assertArrayEquals(expected, ExternalSort.parseCsvLine(line));
     }
 
     @Test
@@ -101,6 +101,6 @@ class CsvParsingTest {
 
         String[] expected = { "1", "", "200" };
 
-        assertArrayEquals(expected, TriExterne.parseCsvLine(line));
+        assertArrayEquals(expected, ExternalSort.parseCsvLine(line));
     }
 }

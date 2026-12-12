@@ -1,7 +1,7 @@
 package external_sort.integration;
 
-import external_sort.TriExterne;
-import external_sort.TriExterneTestSupport;
+import external_sort.ExternalSort;
+import external_sort.ExternalSortTestSupport;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -14,7 +14,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 @DisplayName("External Sort Behavior")
-class SortingBehaviorTest extends TriExterneTestSupport {
+class SortingBehaviorTest extends ExternalSortTestSupport {
 
     // -------------- Tests: Sorting Behavior -----------------
 
@@ -177,7 +177,7 @@ class SortingBehaviorTest extends TriExterneTestSupport {
             Files.createDirectories(output.getParent());
             Files.writeString(output, "old content");
 
-            TriExterne sorter = new TriExterne(
+            ExternalSort sorter = new ExternalSort(
                     file.toString(),
                     new String[] { "Id" },
                     "NUM");

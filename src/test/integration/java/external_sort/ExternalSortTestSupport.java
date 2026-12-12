@@ -10,7 +10,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
 
-public abstract class TriExterneTestSupport {
+public abstract class ExternalSortTestSupport {
 
     // ---------- Setup -----------
 
@@ -21,13 +21,13 @@ public abstract class TriExterneTestSupport {
 
     @BeforeEach
     void setUp() {
-        originalMemorySize = TriExterne.M;
-        TriExterne.M = 10;
+        originalMemorySize = ExternalSort.M;
+        ExternalSort.M = 10;
     }
 
     @AfterEach
     void tearDown() {
-        TriExterne.M = originalMemorySize;
+        ExternalSort.M = originalMemorySize;
     }
 
     // ---------- Helpers -----------
@@ -42,7 +42,7 @@ public abstract class TriExterneTestSupport {
             throws IOException {
 
         return readOutputAfter(() -> {
-            TriExterne sorter = new TriExterne(
+            ExternalSort sorter = new ExternalSort(
                     file.toString(), columns, types);
 
             sorter.sort();
