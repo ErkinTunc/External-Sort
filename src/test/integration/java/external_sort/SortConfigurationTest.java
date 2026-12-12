@@ -1,5 +1,6 @@
 package external_sort;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.FileNotFoundException;
@@ -8,11 +9,13 @@ import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@DisplayName("External Sort Configuration")
 class SortConfigurationTest extends TriExterneTestSupport {
 
-    // ---------- Tests: Constructor Initialization -----------
+    // -------------- Tests: Constructor Initialization -----------------
 
     @Test
+    @DisplayName("Initialize header from CSV file")
     void initializeHeaderFromCsvFile() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
@@ -26,6 +29,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
     }
 
     @Test
+    @DisplayName("Preserve input file path")
     void preserveInputFilePath() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
@@ -37,6 +41,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
     }
 
     @Test
+    @DisplayName("Initialize cache with correct dimensions")
     void initializeCacheWithCorrectDimensions() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
@@ -48,7 +53,10 @@ class SortConfigurationTest extends TriExterneTestSupport {
         assertEquals(3, sorter.cache[0].length);
     }
 
+    // -------------- Tests: Column Resolution -----------------
+
     @Test
+    @DisplayName("Resolve column indices in requested order")
     void resolveColumnIndicesInRequestedOrder() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
@@ -58,10 +66,31 @@ class SortConfigurationTest extends TriExterneTestSupport {
 
         int[] expected = { 2, 1 };
 
-        assertArrayEquals(expected, sorter.comparateur.indices);
+        assertArrayEquals(expected, sorter.comparateur.columnIndices);
     }
 
     @Test
+    @DisplayName("Reject unknown primary column")
+    void rejectUnknownColumn() throws IOException {
+        Path file = createCsv("Id;City;Population\n1;Paris;200\n");
+
+        assertThrowsExactly(RuntimeException.class, () -> new TriExterne(file.toString(), new String[] { "Country" }));
+    }
+
+    @Test
+    @DisplayName("Reject unknown secondary column")
+    void rejectUnknownSecondaryColumn() throws IOException {
+        Path file = createCsv("Id;City;Population\n1;Paris;200\n");
+
+        assertThrowsExactly(RuntimeException.class, () -> new TriExterne(
+                file.toString(),
+                new String[] { "City", "Country" }));
+    }
+
+    // -------------- Tests: Comparison Mode Configuration -----------------
+
+    @Test
+    @DisplayName("Use AUTO mode by default")
     void useAutoModeByDefault() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
@@ -74,10 +103,11 @@ class SortConfigurationTest extends TriExterneTestSupport {
                 Comparateur.Type.AUTO
         };
 
-        assertArrayEquals(expected, sorter.comparateur.types);
+        assertArrayEquals(expected, sorter.comparateur.comparisonTypes);
     }
 
     @Test
+    @DisplayName("Initialize explicit comparison modes")
     void initializeExplicitComparisonModes() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
@@ -91,10 +121,11 @@ class SortConfigurationTest extends TriExterneTestSupport {
                 Comparateur.Type.NUM
         };
 
-        assertArrayEquals(expected, sorter.comparateur.types);
+        assertArrayEquals(expected, sorter.comparateur.comparisonTypes);
     }
 
     @Test
+    @DisplayName("Normalize comparison mode names")
     void normalizeComparisonModeNames() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
@@ -108,10 +139,11 @@ class SortConfigurationTest extends TriExterneTestSupport {
                 Comparateur.Type.NUM
         };
 
-        assertArrayEquals(expected, sorter.comparateur.types);
+        assertArrayEquals(expected, sorter.comparateur.comparisonTypes);
     }
 
     @Test
+    @DisplayName("Use AUTO mode for blank configuration")
     void useAutoModeForBlankConfiguration() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
@@ -124,10 +156,11 @@ class SortConfigurationTest extends TriExterneTestSupport {
                 Comparateur.Type.AUTO
         };
 
-        assertArrayEquals(expected, sorter.comparateur.types);
+        assertArrayEquals(expected, sorter.comparateur.comparisonTypes);
     }
 
     @Test
+    @DisplayName("Initialize explicit AUTO mode")
     void initializeExplicitAutoMode() throws IOException {
         Path file = createCsv("Id;City\n1;Paris\n");
 
@@ -138,10 +171,11 @@ class SortConfigurationTest extends TriExterneTestSupport {
 
         assertEquals(
                 Comparateur.Type.AUTO,
-                sorter.comparateur.types[0]);
+                sorter.comparateur.comparisonTypes[0]);
     }
 
     @Test
+    @DisplayName("Ignore empty comparison types")
     void ignoreEmptyComparisonTypes() throws IOException {
         Path file = createCsv("City;Population\nParis;200\n");
 
@@ -155,42 +189,13 @@ class SortConfigurationTest extends TriExterneTestSupport {
                 Comparateur.Type.NUM
         };
 
-        assertArrayEquals(expected, sorter.comparateur.types);
+        assertArrayEquals(expected, sorter.comparateur.comparisonTypes);
     }
 
-    // ---------- Tests: Input Validation -----------
+    // -------------- Tests: Comparison Mode Validation -----------------
 
     @Test
-    void rejectMissingCsvFile() {
-        Path file = tempDir.resolve("missing.csv");
-
-        assertThrows(FileNotFoundException.class, () -> new TriExterne(file.toString(), new String[] { "City" }));
-    }
-
-    @Test
-    void rejectEmptyCsvFile() throws IOException {
-        Path file = createCsv("");
-
-        assertThrows(IOException.class, () -> new TriExterne(file.toString(), new String[] { "City" }));
-    }
-
-    @Test
-    void rejectUnknownColumn() throws IOException {
-        Path file = createCsv("Id;City;Population\n1;Paris;200\n");
-
-        assertThrowsExactly(RuntimeException.class, () -> new TriExterne(file.toString(), new String[] { "Country" }));
-    }
-
-    @Test
-    void rejectUnknownSecondaryColumn() throws IOException {
-        Path file = createCsv("Id;City;Population\n1;Paris;200\n");
-
-        assertThrowsExactly(RuntimeException.class, () -> new TriExterne(
-                file.toString(),
-                new String[] { "City", "Country" }));
-    }
-
-    @Test
+    @DisplayName("Reject fewer comparison types than columns")
     void rejectFewerTypesThanColumns() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
@@ -201,6 +206,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
     }
 
     @Test
+    @DisplayName("Reject more comparison types than columns")
     void rejectMoreTypesThanColumns() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
@@ -211,6 +217,7 @@ class SortConfigurationTest extends TriExterneTestSupport {
     }
 
     @Test
+    @DisplayName("Reject unknown comparison type")
     void rejectUnknownComparisonType() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
@@ -220,7 +227,26 @@ class SortConfigurationTest extends TriExterneTestSupport {
                 "INVALID"));
     }
 
+    // -------------- Tests: CSV File Validation -----------------
+
     @Test
+    @DisplayName("Reject missing CSV file")
+    void rejectMissingCsvFile() {
+        Path file = tempDir.resolve("missing.csv");
+
+        assertThrows(FileNotFoundException.class, () -> new TriExterne(file.toString(), new String[] { "City" }));
+    }
+
+    @Test
+    @DisplayName("Reject empty CSV file")
+    void rejectEmptyCsvFile() throws IOException {
+        Path file = createCsv("");
+
+        assertThrows(IOException.class, () -> new TriExterne(file.toString(), new String[] { "City" }));
+    }
+
+    @Test
+    @DisplayName("Accept CSV file containing only a header")
     void acceptCsvContainingOnlyHeader() throws IOException {
         Path file = createCsv("Id;City;Population\n");
 
