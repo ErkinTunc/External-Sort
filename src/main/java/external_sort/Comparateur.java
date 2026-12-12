@@ -10,6 +10,7 @@
 
 package external_sort;
 
+import java.util.Arrays;
 import java.util.Comparator;
 
 /**
@@ -137,8 +138,7 @@ class Comparateur implements Comparator<String[]> {
 
     private static Type[] typesAuto(int taille) {
         Type[] types = new Type[taille];
-        for (int i = 0; i < taille; i++)
-            types[i] = Type.AUTO;
+        Arrays.fill(types, Type.AUTO);
         return types;
     }
 
