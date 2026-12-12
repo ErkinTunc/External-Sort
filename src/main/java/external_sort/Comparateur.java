@@ -1,4 +1,3 @@
-
 /**
  * Comparateur.java 
  * 
@@ -25,16 +24,22 @@ import java.util.Comparator;
  */
 class Comparateur implements Comparator<String[]> {
 
+    // -------------- Comparison Types -----------------
+
     /** Type de comparaison pour chaque colonne. */
     public enum Type {
         NUM, TXT, AUTO
     }
+
+    // -------------- Fields -----------------
 
     /** indices des colonnes à comparer, dans l’ordre de priorité */
     public final int[] indices;
 
     /** type à utiliser pour chaque colonne (même longueur que indices) */
     public final Type[] types;
+
+    // -------------- Constructors -----------------
 
     /**
      * Constructeur AUTO : déduit NUM/TXT à la volée pour chaque comparaison.
@@ -57,6 +62,8 @@ class Comparateur implements Comparator<String[]> {
         this.indices = indices;
         this.types = types.clone();
     }
+
+    // -------------- Comparison Logic -----------------
 
     @Override
     public int compare(String[] t1, String[] t2) {
@@ -96,7 +103,7 @@ class Comparateur implements Comparator<String[]> {
         return 0; // toutes les colonnes testées sont égales
     }
 
-    // --- outils ---
+    // -------------- Comparison Helpers -----------------
 
     /** Compare numériquement (long). Suppose a et b numériques. */
     private static int compareNumerique(String a, String b) {
@@ -112,6 +119,8 @@ class Comparateur implements Comparator<String[]> {
         return a.compareTo(b); // fallback
     }
 
+    // -------------- Numeric Validation -----------------
+
     /**
      * Retourne vrai si la chaîne ne contient que des chiffres 0-9 (pas de signe,
      * pas d’espace).
@@ -125,7 +134,8 @@ class Comparateur implements Comparator<String[]> {
         return true;
     }
 
-    // --- helpers pour le constructeur AUTO ---
+    // -------------- Constructor Helpers -----------------
+
     private static Type[] typesAuto(int n) {
         Type[] arr = new Type[n];
         for (int i = 0; i < n; i++)
