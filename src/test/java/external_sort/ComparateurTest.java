@@ -109,6 +109,94 @@ class ComparateurTest {
         assertTrue(textComparateur.compare(first, second) < 0);
     }
 
+    @Test
+    void compareValuesInNumericMode() {
+        Comparateur numericComparateur = new Comparateur(
+                new int[] { 0 },
+                new Comparateur.Type[] { Comparateur.Type.NUM });
+
+        String[] first = { "2" };
+        String[] second = { "10" };
+
+        assertTrue(numericComparateur.compare(first, second) < 0);
+    }
+
+    @Test
+    void compareGreaterValueInNumericMode() {
+        Comparateur numericComparateur = new Comparateur(
+                new int[] { 0 },
+                new Comparateur.Type[] { Comparateur.Type.NUM });
+
+        String[] first = { "10" };
+        String[] second = { "2" };
+
+        assertTrue(numericComparateur.compare(first, second) > 0);
+    }
+
+    @Test
+    void compareEquivalentNumericValues() {
+        Comparateur numericComparateur = new Comparateur(
+                new int[] { 0 },
+                new Comparateur.Type[] { Comparateur.Type.NUM });
+
+        String[] first = { "02" };
+        String[] second = { "2" };
+
+        assertEquals(0, numericComparateur.compare(first, second));
+    }
+
+    @Test
+    void fallbackWhenSecondValueIsNotNumeric() {
+        Comparateur numericComparateur = new Comparateur(
+                new int[] { 0 },
+                new Comparateur.Type[] { Comparateur.Type.NUM });
+
+        String[] first = { "2" };
+        String[] second = { "10a" };
+
+        assertTrue(numericComparateur.compare(first, second) > 0);
+    }
+
+    @Test
+    void fallbackWhenFirstValueIsNotNumeric() {
+        Comparateur numericComparateur = new Comparateur(
+                new int[] { 0 },
+                new Comparateur.Type[] { Comparateur.Type.NUM });
+
+        String[] first = { "10a" };
+        String[] second = { "2" };
+
+        assertTrue(numericComparateur.compare(first, second) < 0);
+    }
+
+    @Test
+    void compareMixedValuesInAutoMode() {
+        String[] first = { "2" };
+        String[] second = { "10a" };
+
+        assertTrue(comparateur.compare(first, second) > 0);
+    }
+
+    @Test
+    void compareReversedMixedValuesInAutoMode() {
+        String[] first = { "10a" };
+        String[] second = { "2" };
+
+        assertTrue(comparateur.compare(first, second) < 0);
+    }
+
+    @Test
+    void compareEqualValuesInTextMode() {
+        Comparateur textComparateur = new Comparateur(
+                new int[] { 0 },
+                new Comparateur.Type[] { Comparateur.Type.TXT });
+
+        String[] first = { "Paris" };
+        String[] second = { "Paris" };
+
+        assertEquals(0, textComparateur.compare(first, second));
+    }
+
     // ---------- Tests: Boundary Cases -----------
 
     @Test
