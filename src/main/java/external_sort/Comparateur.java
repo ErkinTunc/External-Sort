@@ -117,8 +117,6 @@ class Comparateur implements Comparator<String[]> {
      * pas d’espace).
      */
     private static boolean estNumerique(String s) {
-        if (s.isEmpty())
-            return false;
         for (int i = 0; i < s.length(); i++) {
             char ch = s.charAt(i);
             if (ch < '0' || ch > '9')
