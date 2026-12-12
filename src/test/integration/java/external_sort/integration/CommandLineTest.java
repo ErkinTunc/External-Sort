@@ -106,4 +106,27 @@ class CommandLineTest extends TriExterneTestSupport {
 
         assertEquals(expected, result);
     }
+
+    @Test
+    void respectExplicitTextModeFromCommandLine()
+            throws IOException {
+
+        Path file = createCsv(
+                "Id\n" +
+                        "2\n" +
+                        "10\n");
+
+        List<String> result = readOutputAfter(() -> assertDoesNotThrow(() -> TriExterne.main(new String[] {
+                file.toString(),
+                "Id",
+                "TXT"
+        })));
+
+        List<String> expected = List.of(
+                "Id",
+                "10",
+                "2");
+
+        assertEquals(expected, result);
+    }
 }

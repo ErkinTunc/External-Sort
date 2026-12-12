@@ -156,4 +156,32 @@ class FragmentMergeTest extends TriExterneTestSupport {
         assertEquals(expected, sortCsv(
                 file, new String[] { "Id" }, "NUM"));
     }
+
+    @Test
+    void preserveRelativeOrderOfEqualKeysAcrossFragments()
+            throws IOException {
+
+        TriExterne.M = 3;
+
+        Path file = createCsv(
+                "Id;City\n" +
+                        "1;Paris\n" +
+                        "2;Lyon\n" +
+                        "3;Paris\n" +
+                        "4;Paris\n" +
+                        "5;Lyon\n" +
+                        "6;Paris\n");
+
+        List<String> expected = List.of(
+                "Id;City",
+                "2;Lyon",
+                "5;Lyon",
+                "1;Paris",
+                "3;Paris",
+                "4;Paris",
+                "6;Paris");
+
+        assertEquals(expected, sortCsv(
+                file, new String[] { "City" }, "TXT"));
+    }
 }
