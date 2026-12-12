@@ -39,7 +39,7 @@ import java.time.format.DateTimeFormatter;
 
 import java.nio.charset.StandardCharsets;
 
-public class TriExterne {
+public class ExternalSort {
 
     // -------------- Fields -----------------
 
@@ -59,7 +59,7 @@ public class TriExterne {
     /**
      * Constructeur rétro-compatible : types AUTO (déduction à la volée).
      */
-    public TriExterne(String path, String[] columns) throws IOException {
+    public ExternalSort(String path, String[] columns) throws IOException {
         this(path, columns, null);// null => AUTO
     }
 
@@ -81,7 +81,7 @@ public class TriExterne {
      * @throws IOException           si le fichier n'existe pas ou si une erreur de
      *                               lecture
      */
-    public TriExterne(String path, String[] columns, String typesCsv) throws IOException {
+    public ExternalSort(String path, String[] columns, String typesCsv) throws IOException {
         this.path = path;
 
         try (BufferedReader headerReader = new BufferedReader(
@@ -535,7 +535,7 @@ public class TriExterne {
 
         String typesCsv = (args.length >= 3) ? args[2] : null; // null => AUTO
 
-        TriExterne sorter = new TriExterne(inputPath, columns, typesCsv);
+        ExternalSort sorter = new ExternalSort(inputPath, columns, typesCsv);
 
         sorter.sort();
 

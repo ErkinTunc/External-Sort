@@ -10,7 +10,7 @@ repositories {
 }
 
 application {
-    mainClass = 'external_sort.TriExterne'
+    mainClass = 'external_sort.ExternalSort'
 }
 
 sourceSets {
