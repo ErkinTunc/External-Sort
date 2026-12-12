@@ -207,6 +207,56 @@ class ComparateurTest {
         assertTrue(comparateur.compare(first, second) < 0);
     }
 
+    @Test
+    void compareZeroValues() {
+        String[] first = { "0" };
+        String[] second = { "00" };
+
+        assertEquals(0, comparateur.compare(first, second));
+    }
+
+    @Test
+    void compareUpperDigitBoundary() {
+        String[] first = { "9" };
+        String[] second = { "10" };
+
+        assertTrue(comparateur.compare(first, second) < 0);
+    }
+
+    @Test
+    void compareCharacterBelowDigitRange() {
+        String[] first = { "/2" };
+        String[] second = { "10" };
+
+        assertTrue(comparateur.compare(first, second) < 0);
+    }
+
+    @Test
+    void compareCharacterAboveDigitRange() {
+        String[] first = { "9:" };
+        String[] second = { "10" };
+
+        assertTrue(comparateur.compare(first, second) > 0);
+    }
+
+    @Test
+    void compareMaximumLongValue() {
+        String[] first = { "9223372036854775807" };
+        String[] second = { "99" };
+
+        assertTrue(comparateur.compare(first, second) > 0);
+    }
+
+    @Test
+    void compareWithoutSelectedColumns() {
+        Comparateur emptyComparateur = new Comparateur(new int[] {});
+
+        String[] first = { "Paris" };
+        String[] second = { "Clermont" };
+
+        assertEquals(0, emptyComparateur.compare(first, second));
+    }
+
     // ---------- Tests: Missing Values -----------
 
     @Test
