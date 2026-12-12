@@ -82,21 +82,11 @@ class Comparateur implements Comparator<String[]> {
             if (b.isEmpty())
                 return 1;
 
-            int c;
-            switch (type) {
-                case NUM:
-                    c = compareNumeriqueOuLex(a, b);
-                    break;
-                case TXT:
-                    c = a.compareTo(b);
-                    break;
-                default: // AUTO
-                    if (estNumerique(a) && estNumerique(b))
-                        c = compareNumerique(a, b);
-                    else
-                        c = a.compareTo(b);
-                    break;
-            }
+            int c = switch (type) {
+                case TXT -> a.compareTo(b);
+                case NUM, AUTO -> compareNumeriqueOuLex(a, b);
+            };
+
             if (c != 0)
                 return c; // différence trouvée -> on renvoie
         }
