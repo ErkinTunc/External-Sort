@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Comparateur.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">External-Sort-Java</a> &gt; <a href="index.source.html" class="el_package">external_sort</a> &gt; <span class="el_source">Comparateur.java</span></div><h1>Comparateur.java</h1><pre class="source lang-java linenums">
+/**
+ * Comparateur.java 
+ * 
+ * Comparateur de n-uplets (tableaux de chaînes) selon une liste d'indices de colonnes.
+ * 
+ * @author Erkin Tunc BOYA
+ * @version 1.5
+ * @since   2025-10-01
+ */
+
+package external_sort;
+
+import java.util.Comparator;
+
+/**
+ * Le comparateur définit un ordre sur des n-uplets en fonction d’une
+ * sous-liste de leurs colonnes.
+ *
+ * Règles :
+ * - Si les deux valeurs sont numériques (suite de chiffres), comparaison
+ * numérique (long).
+ * - Sinon, comparaison lexicographique (String.compareTo).
+ * - Valeur vide/null considérée plus petite.
+ */
+class Comparateur implements Comparator&lt;String[]&gt; {
+
+    /** Type de comparaison pour chaque colonne. */
+<span class="fc" id="L29">    public enum Type {</span>
+<span class="fc" id="L30">        NUM, TXT, AUTO</span>
+    }
+
+    /** indices des colonnes à comparer, dans l’ordre de priorité */
+    public final int[] indices;
+
+    /** type à utiliser pour chaque colonne (même longueur que indices) */
+    public final Type[] types;
+
+    /**
+     * Constructeur AUTO : déduit NUM/TXT à la volée pour chaque comparaison.
+     * (Garde une compatibilité avec l’ancienne version.)
+     */
+    public Comparateur(int[] indices) {
+<span class="fc" id="L44">        this(indices, remplir(typesAuto(indices.length)));</span>
+<span class="fc" id="L45">    }</span>
+
+    /**
+     * Constructeur typé : force NUM ou TXT (ou AUTO) par colonne.
+     * 
+     * @param indices colonnes (ordre de priorité)
+     * @param types   types correspondants (même longueur que indices)
+     */
+<span class="fc" id="L53">    public Comparateur(int[] indices, Type[] types) {</span>
+<span class="pc bpc" id="L54" title="3 of 6 branches missed.">        if (indices == null || types == null || indices.length != types.length) {</span>
+<span class="nc" id="L55">            throw new IllegalArgumentException(&quot;indices et types doivent avoir la même longueur&quot;);</span>
+        }
+<span class="fc" id="L57">        this.indices = indices;</span>
+<span class="fc" id="L58">        this.types = types.clone();</span>
+<span class="fc" id="L59">    }</span>
+
+    @Override
+    public int compare(String[] t1, String[] t2) {
+<span class="pc bpc" id="L63" title="1 of 2 branches missed.">        for (int k = 0; k &lt; indices.length; k++) {</span>
+<span class="fc" id="L64">            int index = indices[k];</span>
+<span class="fc" id="L65">            Type type = types[k];</span>
+
+<span class="pc bpc" id="L67" title="1 of 2 branches missed.">            String a = (t1[index] == null) ? &quot;&quot; : t1[index].trim();</span>
+<span class="pc bpc" id="L68" title="1 of 2 branches missed.">            String b = (t2[index] == null) ? &quot;&quot; : t2[index].trim();</span>
+
+            // Gestion des vides/null : le vide est considéré comme plus petit
+<span class="pc bpc" id="L71" title="3 of 4 branches missed.">            if (a.isEmpty() &amp;&amp; b.isEmpty())</span>
+<span class="nc" id="L72">                continue;</span>
+<span class="pc bpc" id="L73" title="1 of 2 branches missed.">            if (a.isEmpty())</span>
+<span class="nc" id="L74">                return -1;</span>
+<span class="pc bpc" id="L75" title="1 of 2 branches missed.">            if (b.isEmpty())</span>
+<span class="nc" id="L76">                return 1;</span>
+
+            int c;
+<span class="pc bpc" id="L79" title="2 of 3 branches missed.">            switch (type) {</span>
+                case NUM:
+<span class="nc" id="L81">                    c = compareNumeriqueOuLex(a, b);</span>
+<span class="nc" id="L82">                    break;</span>
+                case TXT:
+<span class="nc" id="L84">                    c = a.compareTo(b);</span>
+<span class="nc" id="L85">                    break;</span>
+                default: // AUTO
+<span class="pc bpc" id="L87" title="2 of 4 branches missed.">                    if (estNumerique(a) &amp;&amp; estNumerique(b))</span>
+<span class="fc" id="L88">                        c = compareNumerique(a, b);</span>
+                    else
+<span class="nc" id="L90">                        c = a.compareTo(b);</span>
+                    break;
+            }
+<span class="pc bpc" id="L93" title="1 of 2 branches missed.">            if (c != 0)</span>
+<span class="fc" id="L94">                return c; // différence trouvée -&gt; on renvoie</span>
+        }
+<span class="nc" id="L96">        return 0; // toutes les colonnes testées sont égales</span>
+    }
+
+    // --- outils ---
+
+    /** Compare numériquement (long). Suppose a et b numériques. */
+    private static int compareNumerique(String a, String b) {
+<span class="fc" id="L103">        long la = Long.parseLong(a);</span>
+<span class="fc" id="L104">        long lb = Long.parseLong(b);</span>
+<span class="fc" id="L105">        return Long.compare(la, lb);</span>
+    }
+
+    /** Si les deux valeurs sont numériques =&gt; numérique, sinon lexicographique. */
+    private static int compareNumeriqueOuLex(String a, String b) {
+<span class="nc bnc" id="L110" title="All 4 branches missed.">        if (estNumerique(a) &amp;&amp; estNumerique(b))</span>
+<span class="nc" id="L111">            return compareNumerique(a, b);</span>
+<span class="nc" id="L112">        return a.compareTo(b); // fallback</span>
+    }
+
+    /**
+     * Retourne vrai si la chaîne ne contient que des chiffres 0-9 (pas de signe,
+     * pas d’espace).
+     */
+    private static boolean estNumerique(String s) {
+<span class="pc bpc" id="L120" title="1 of 2 branches missed.">        if (s.isEmpty())</span>
+<span class="nc" id="L121">            return false;</span>
+<span class="fc bfc" id="L122" title="All 2 branches covered.">        for (int i = 0; i &lt; s.length(); i++) {</span>
+<span class="fc" id="L123">            char ch = s.charAt(i);</span>
+<span class="pc bpc" id="L124" title="2 of 4 branches missed.">            if (ch &lt; '0' || ch &gt; '9')</span>
+<span class="nc" id="L125">                return false;</span>
+        }
+<span class="fc" id="L127">        return true;</span>
+    }
+
+    // --- helpers pour le constructeur AUTO ---
+    private static Type[] typesAuto(int n) {
+<span class="fc" id="L132">        Type[] arr = new Type[n];</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">        for (int i = 0; i &lt; n; i++)</span>
+<span class="fc" id="L134">            arr[i] = Type.AUTO;</span>
+<span class="fc" id="L135">        return arr;</span>
+    }
+
+    // Petit helper pour le constructeur AUTO
+    private static Type[] remplir(Type[] t) {
+<span class="fc" id="L140">        return t;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

@@ -53,7 +53,7 @@
  * 
  **/
 
-package tri_externe;
+package external_sort;
 
 import java.io.*;
 import java.util.*;
