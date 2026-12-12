@@ -1,15 +1,16 @@
-
 package external_sort;
 
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.FileNotFoundException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.nio.file.StandardCopyOption;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -19,6 +20,19 @@ class TriExterneTest {
 
     @TempDir
     Path tempDir;
+
+    private int originalMemorySize;
+
+    @BeforeEach
+    void setUp() {
+        originalMemorySize = TriExterne.M;
+        TriExterne.M = 10;
+    }
+
+    @AfterEach
+    void tearDown() {
+        TriExterne.M = originalMemorySize;
+    }
 
     // ---------- Tests: CSV Parsing -----------
 
@@ -393,11 +407,311 @@ class TriExterneTest {
                 file, new String[] { "City" }, "TXT"));
     }
 
-    // ---------- Helpers -----------
+    // ---------- Tests: Fragment Generation -----------
 
-    private Path createCsv(String content) throws IOException {
-        Path file = tempDir.resolve("input.csv");
-        return Files.writeString(file, content);
+    @Test
+    void sortFileSmallerThanCache() throws IOException {
+        TriExterne.M = 3;
+
+        Path file = createCsv(
+                "Id\n" +
+                        "2\n" +
+                        "1\n");
+
+        List<String> expected = List.of(
+                "Id",
+                "1",
+                "2");
+
+        assertEquals(expected, sortCsv(
+                file, new String[] { "Id" }, "NUM"));
+    }
+
+    @Test
+    void sortFileEqualToCacheSize() throws IOException {
+        TriExterne.M = 3;
+
+        Path file = createCsv(
+                "Id\n" +
+                        "3\n" +
+                        "2\n" +
+                        "1\n");
+
+        List<String> expected = List.of(
+                "Id",
+                "1",
+                "2",
+                "3");
+
+        assertEquals(expected, sortCsv(
+                file, new String[] { "Id" }, "NUM"));
+    }
+
+    @Test
+    void sortFileLargerThanCache() throws IOException {
+        TriExterne.M = 3;
+
+        Path file = createCsv(
+                "Id\n" +
+                        "4\n" +
+                        "3\n" +
+                        "2\n" +
+                        "1\n");
+
+        List<String> expected = List.of(
+                "Id",
+                "1",
+                "2",
+                "3",
+                "4");
+
+        assertEquals(expected, sortCsv(
+                file, new String[] { "Id" }, "NUM"));
+    }
+
+    // ---------- Tests: Merge Behavior -----------
+
+    @Test
+    void mergeTwoFullFragments() throws IOException {
+        TriExterne.M = 3;
+
+        Path file = createCsv(
+                "Id\n" +
+                        "6\n" +
+                        "4\n" +
+                        "2\n" +
+                        "5\n" +
+                        "3\n" +
+                        "1\n");
+
+        List<String> expected = List.of(
+                "Id",
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6");
+
+        assertEquals(expected, sortCsv(
+                file, new String[] { "Id" }, "NUM"));
+    }
+
+    @Test
+    void mergeFragmentsAcrossMultiplePasses() throws IOException {
+        TriExterne.M = 3;
+
+        Path file = createCsv(
+                "Id\n" +
+                        "7\n" +
+                        "6\n" +
+                        "5\n" +
+                        "4\n" +
+                        "3\n" +
+                        "2\n" +
+                        "1\n");
+
+        List<String> expected = List.of(
+                "Id",
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7");
+
+        assertEquals(expected, sortCsv(
+                file, new String[] { "Id" }, "NUM"));
+    }
+
+    @Test
+    void preserveDuplicateValuesAcrossFragments() throws IOException {
+        TriExterne.M = 3;
+
+        Path file = createCsv(
+                "Id\n" +
+                        "3\n" +
+                        "1\n" +
+                        "2\n" +
+                        "3\n" +
+                        "1\n" +
+                        "2\n");
+
+        List<String> expected = List.of(
+                "Id",
+                "1",
+                "1",
+                "2",
+                "2",
+                "3",
+                "3");
+
+        assertEquals(expected, sortCsv(
+                file, new String[] { "Id" }, "NUM"));
+    }
+
+    // ---------- Tests: File Handling -----------
+
+    @Test
+    void produceNoOutputForHeaderOnlyFile() throws IOException {
+        Path file = createCsv("Id;City\n");
+
+        List<String> result = sortCsv(
+                file, new String[] { "Id" }, "NUM");
+
+        assertNull(result);
+    }
+
+    @Test
+    void preserveOriginalInputFile() throws IOException {
+        String content = "Id;City\n" +
+                "2;Paris\n" +
+                "1;Lyon\n";
+
+        Path file = createCsv(content);
+
+        sortCsv(file, new String[] { "Id" }, "NUM");
+
+        assertEquals(content, Files.readString(file));
+    }
+
+    @Test
+    void preserveEmptyFieldsInSortedOutput() throws IOException {
+        Path file = createCsv(
+                "Id;City;Population\n" +
+                        "2;Paris;\n" +
+                        "1;;100\n");
+
+        List<String> expected = List.of(
+                "Id;City;Population",
+                "1;;100",
+                "2;Paris;");
+
+        assertEquals(expected, sortCsv(
+                file, new String[] { "Id" }, "NUM"));
+    }
+
+    @Test
+    void replaceExistingOutputFile() throws IOException {
+        Path file = createCsv(
+                "Id\n" +
+                        "2\n" +
+                        "1\n");
+
+        List<String> result = readOutputAfter(() -> {
+            Path output = Path.of("output", "sorted.csv");
+
+            Files.createDirectories(output.getParent());
+            Files.writeString(output, "old content");
+
+            TriExterne sorter = new TriExterne(
+                    file.toString(),
+                    new String[] { "Id" },
+                    "NUM");
+
+            sorter.trier();
+        });
+
+        List<String> expected = List.of(
+                "Id",
+                "1",
+                "2");
+
+        assertEquals(expected, result);
+    }
+
+    // ---------- Tests: Command Line Arguments -----------
+
+    @Test
+    void handleMissingArguments() {
+        assertDoesNotThrow(() -> TriExterne.main(new String[] {}));
+    }
+
+    @Test
+    void handleMissingColumnArgument() {
+        assertDoesNotThrow(() -> TriExterne.main(new String[] { "input.csv" }));
+    }
+
+    @Test
+    void rejectMissingInputFileFromCommandLine() {
+        Path file = tempDir.resolve("missing.csv");
+
+        assertThrows(FileNotFoundException.class, () -> TriExterne.main(new String[] {
+                file.toString(),
+                "Id"
+        }));
+    }
+
+    @Test
+    void rejectDirectoryAsInputFile() {
+        assertThrows(FileNotFoundException.class, () -> TriExterne.main(new String[] {
+                tempDir.toString(),
+                "Id"
+        }));
+    }
+
+    @Test
+    void rejectEmptyColumnArgument() throws IOException {
+        Path file = createCsv("Id;City\n1;Paris\n");
+
+        assertThrows(IllegalArgumentException.class, () -> TriExterne.main(new String[] {
+                file.toString(),
+                " ; ; "
+        }));
+    }
+
+    @Test
+    void rejectComparisonTypesAsColumns() throws IOException {
+        Path file = createCsv("Id;City\n1;Paris\n");
+
+        assertThrows(IllegalArgumentException.class, () -> TriExterne.main(new String[] {
+                file.toString(),
+                "TXT;NUM;AUTO"
+        }));
+    }
+
+    @Test
+    void sortFromCommandLineWithDefaultMode() throws IOException {
+        Path file = createCsv(
+                "Id\n" +
+                        "10\n" +
+                        "2\n");
+
+        List<String> result = readOutputAfter(() -> assertDoesNotThrow(() -> TriExterne.main(new String[] {
+                file.toString(),
+                "Id"
+        })));
+
+        List<String> expected = List.of(
+                "Id",
+                "2",
+                "10");
+
+        assertEquals(expected, result);
+    }
+
+    @Test
+    void sortFromCommandLineWithExplicitModes() throws IOException {
+        Path file = createCsv(
+                "City;Population\n" +
+                        "Paris;200\n" +
+                        "Lyon;300\n" +
+                        "Paris;100\n");
+
+        List<String> result = readOutputAfter(() -> assertDoesNotThrow(() -> TriExterne.main(new String[] {
+                file.toString(),
+                " ; City ; Population ; ",
+                "TXT;NUM"
+        })));
+
+        List<String> expected = List.of(
+                "City;Population",
+                "Lyon;300",
+                "Paris;100",
+                "Paris;200");
+
+        assertEquals(expected, result);
     }
 
     // ---------- Helpers -----------
@@ -411,6 +725,17 @@ class TriExterneTest {
             Path file, String[] columns, String types)
             throws IOException {
 
+        return readOutputAfter(() -> {
+            TriExterne sorter = new TriExterne(
+                    file.toString(), columns, types);
+
+            sorter.trier();
+        });
+    }
+
+    private List<String> readOutputAfter(SortAction action)
+            throws IOException {
+
         Path output = Path.of("output", "sorted.csv");
         Path backup = tempDir.resolve("backup.csv");
 
@@ -421,20 +746,29 @@ class TriExterneTest {
         }
 
         try {
-            TriExterne sorter = new TriExterne(
-                    file.toString(), columns, types);
+            action.run();
 
-            sorter.trier();
+            if (!Files.exists(output)) {
+                return null;
+            }
 
             return Files.readAllLines(output);
+
         } finally {
             if (existingOutput) {
-                Files.move(backup, output,
+                Files.move(
+                        backup,
+                        output,
                         StandardCopyOption.REPLACE_EXISTING);
             } else {
                 Files.deleteIfExists(output);
             }
         }
+    }
+
+    @FunctionalInterface
+    private interface SortAction {
+        void run() throws IOException;
     }
 
 }
