@@ -13,6 +13,17 @@ application {
     mainClass = 'external_sort.TriExterne'
 }
 
+sourceSets {
+    test {
+        java {
+            srcDirs = [
+                'src/test/unit/java',
+                'src/test/integration/java'
+            ]
+        }
+    }
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
@@ -37,8 +48,11 @@ jacocoTestReport {
 pitest {
     pitestVersion = '1.22.1'
     junit5PluginVersion = '1.2.3'
+
     targetClasses = ['external_sort.*']
     targetTests = ['external_sort.*']
+
     outputFormats = ['HTML']
     timestampedReports = false
 }
+
