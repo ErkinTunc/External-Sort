@@ -71,29 +71,32 @@ class Comparateur implements Comparator<String[]> {
             int index = indices[k];
             Type type = types[k];
 
-            String a = (t1[index] == null) ? "" : t1[index].trim();
-            String b = (t2[index] == null) ? "" : t2[index].trim();
+            String a = normaliser(t1[index]);
+            String b = normaliser(t2[index]);
 
-            // Gestion des vides/null : le vide est considéré comme plus petit
-            if (a.isEmpty() && b.isEmpty())
-                continue;
-            if (a.isEmpty())
-                return -1;
-            if (b.isEmpty())
-                return 1;
-
-            int c = switch (type) {
-                case TXT -> a.compareTo(b);
-                case NUM, AUTO -> compareNumeriqueOuLex(a, b);
-            };
+            int c = comparerValeurs(a, b, type);
 
             if (c != 0)
-                return c; // différence trouvée -> on renvoie
+                return c;
         }
-        return 0; // toutes les colonnes testées sont égales
+        return 0;
     }
 
     // -------------- Comparison Helpers -----------------
+
+    private static int comparerValeurs(String a, String b, Type type) {
+        if (a.isEmpty() && b.isEmpty())
+            return 0;
+        if (a.isEmpty())
+            return -1;
+        if (b.isEmpty())
+            return 1;
+
+        return switch (type) {
+            case TXT -> a.compareTo(b);
+            case NUM, AUTO -> compareNumeriqueOuLex(a, b);
+        };
+    }
 
     /** Compare numériquement (long). Suppose a et b numériques. */
     private static int compareNumerique(String a, String b) {
@@ -107,6 +110,12 @@ class Comparateur implements Comparator<String[]> {
         if (estNumerique(a) && estNumerique(b))
             return compareNumerique(a, b);
         return a.compareTo(b); // fallback
+    }
+
+    // -------------- Value Normalization -----------------
+
+    private static String normaliser(String valeur) {
+        return valeur == null ? "" : valeur.trim();
     }
 
     // -------------- Numeric Validation -----------------
