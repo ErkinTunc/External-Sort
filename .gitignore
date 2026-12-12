@@ -28,3 +28,9 @@ tmp/
 output/
 *.class
 .vscode
+# Gradle
+.gradle/
+build/
+
+# Gradle Wrapper
+!gradle/wrapper/gradle-wrapper.jar
