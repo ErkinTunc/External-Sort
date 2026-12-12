@@ -46,7 +46,7 @@ class Comparateur implements Comparator<String[]> {
      * (Garde une compatibilité avec l’ancienne version.)
      */
     public Comparateur(int[] indices) {
-        this(indices, remplir(typesAuto(indices.length)));
+        this(indices, typesAuto(indices.length));
     }
 
     /**
@@ -143,8 +143,4 @@ class Comparateur implements Comparator<String[]> {
         return arr;
     }
 
-    // Petit helper pour le constructeur AUTO
-    private static Type[] remplir(Type[] t) {
-        return t;
-    }
 }
