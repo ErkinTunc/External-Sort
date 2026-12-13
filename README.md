@@ -1,135 +1,108 @@
-# External Sort (Tri Externe) -- Large CSV Processing in Java
+# External Sort Engine in Java
 
-Java implementation of an external sorting algorithm designed to process
-datasets larger than available memory, using disk-based run generation
-and multi-way merging.
+[![Java CI](https://github.com/ErkinTunc/External-Sort-Java/actions/workflows/ci.yml/badge.svg?branch=refactor%2Ftest-quality)](https://github.com/ErkinTunc/External-Sort-Java/actions/workflows/ci.yml)
 
-This project reproduces how database systems implement operations such
-as:
+**A disk-backed CSV sorting engine that processes data in bounded-size batches instead of loading the entire dataset into memory.**
 
-- ORDER BY
-- GROUP BY
-- DISTINCT
+Originally developed for an Advanced Databases course at Université Clermont Auvergne, then refactored with regression tests, mutation testing and continuous integration.
 
-when data cannot fit entirely into RAM.
+## See it in action
 
----
-
-## Problem Addressed
-
-Standard in-memory sorting fails when datasets exceed memory limits.\
-This implementation performs sorting using:
-
-1.  Memory-sized sorted runs
-2.  Disk storage of intermediate fragments
-3.  Multi-pass merging strategy
-
-allowing scalable processing of large CSV files.
-
----
-
-## Algorithm Overview
-
-### Phase 1 --- Run Generation
-
-- CSV file is read block-by-block (size `M`).
-- Each block is sorted in memory.
-- Sorted blocks are stored as temporary fragments on disk.
-
-### Phase 2 --- Multi-way Merge
-
-- Up to `M-1` fragments are merged simultaneously.
-- Merging continues level by level.
-- Execution ends when a single sorted fragment remains.
-
----
-
-## Technical Characteristics
-
-- External sorting using disk fragments
-- Multi-column CSV ordering
-- Automatic numeric/text comparison
-- Memory-constrained processing
-- Multi-pass merge strategy
-- Temporary fragment cleanup
-- UTF-8 file handling
-- Command-line execution support
-
----
-
-## Project Structure
-
-    src/tri_externe/
-     ├── TriExterne.java   # External sorting engine
-     └── Comparateur.java  # Multi-column comparator
-
-    data/                  # Input datasets
-    tmp/                   # Generated fragments
-    output/                # Final sorted file
-
----
-
-## Compilation
+Sort **34,990 French municipality records** by region and
+municipality name using a cache of only **10 rows**.
 
 ```bash
-javac src/tri_externe/*.java
+./gradlew run --args="data/communes.csv REG;COM TXT;TXT"
 ```
 
----
 
-## Execution
+<p align="center">
+  <a href="docs/imgs/demos/external-sort-demo.png">
+    <img src="/docs/imgs/demos/external-sort-demo.png"
+         alt="External sort demonstration" width="650">
+  </a>
+</p>
 
-Sort by columns:
+
+<div align="center">
+
+
+**Merge progression**
+
+`3,499 -> 389 -> 44 -> 5 -> 1`
+
+
+
+The final sorted dataset is saved to `output/sorted.csv`.
+
+</div>
+
+## Test results
+
+<div align="center">
+
+| Metric | Before refactoring | After refactoring |
+| :--- | :---: | :---: |
+| Automated tests | 95 | **108 passing** |
+| PIT line coverage | 86% | **94%** |
+| Mutation coverage (PIT) | 71% | **84%** |
+| Test strength (PIT) | 80% | **86%** |
+
+**JaCoCo:** 95% instruction coverage · 89% branch coverage.
+
+[Baseline CI results](https://github.com/ErkinTunc/External-Sort-Java/actions/runs/49022686036) · [Refactored CI results](https://github.com/ErkinTunc/External-Sort-Java/actions/runs/49126257817)
+
+</div>
+
+## Engineering highlights
+
+- **Bounded-memory sorting:** Generate sorted disk fragments and merge up to `M - 1` fragments per group with a configurable cache of `M` rows.
+- **Correct comparator ordering:** Fixed non-transitive numeric/text comparisons and integer overflow using `BigInteger`.
+- **Reliable fragment management:** Removed shared mutable cache capacity, prevented temporary directory collisions and fixed incomplete cache cleanup after merging.
+- **Maintainability and testing:** Separated CLI, sorting and comparison responsibilities; added regression tests and automated quality reports with GitHub Actions.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Input CSV] --> B[Sort batches of M rows]
+    B --> C[Sorted disk fragments]
+    C --> D[Multi-pass merge]
+    D --> E[Sorted CSV]
+```
+
+Supports multi-column sorting, stable merging, UTF-8 files and three comparison modes: `TXT`, `NUM` and `AUTO`. The latter two order empty values first, then digit-only numeric values, then text.
+
+[Sorting engine](src/main/java/external_sort/ExternalSort.java) · [Comparator](src/main/java/external_sort/Comparateur.java) · [Unit tests](src/test/unit/java/external_sort) · [Integration tests](src/test/integration/java/external_sort)
+
+## Run and test
+
+Requires Java 26, as used in CI. The Gradle Wrapper is included.
 
 ```bash
-java -cp src tri_externe.TriExterne data/communes.csv "REG;COM"
+./gradlew run --args="data/communes.csv REG;PMUN TXT;NUM"
+./gradlew clean test jacocoTestReport pitest
 ```
 
-Specify column types:
+On Windows PowerShell, replace `./gradlew` with `.\gradlew.bat`.
 
-```bash
-java -cp src tri_externe.TriExterne data/communes.csv "REG;COM" "TXT;TXT"
-```
+<details>
+<summary><strong>Reports and current limitations</strong></summary>
 
-PowerShell users must quote arguments containing `;`.
+| Report | Local path |
+| :--- | :--- |
+| JUnit | `build/reports/tests/test/index.html` |
+| JaCoCo | `build/reports/jacoco/test/html/index.html` |
+| PIT | `build/reports/pitest/index.html` |
 
----
+The project handles semicolon-separated files with consistent row widths and does not support quoted separators or multiline CSV fields. Cache capacity is measured in rows, not bytes. Signed and decimal values are treated as text in `NUM` and `AUTO` modes.
 
-## Output
+Use a separate input file from `output/sorted.csv`. The output path is shared, so simultaneous sorting runs are not supported. Header-only files leave existing output unchanged. Intermediate fragments are cleaned up when possible; final fragments and run directories remain on disk.
 
-The final sorted file is written to:
+No throughput or memory-usage benchmarks have been published. A more visual CLI demonstration is planned.
 
-    output/sorted.csv
+</details>
 
-Temporary fragments are automatically cleaned.
+**Stack:** `Java` · `Gradle` · `JUnit 5` · `JaCoCo` · `PIT` · `GitHub Actions`
 
----
-
-## Skills Demonstrated
-
-This project demonstrates:
-
-- Large-scale data processing
-- External memory algorithms
-- Efficient disk I/O handling
-- Comparator design similar to SQL ordering
-- Multi-way merge implementation
-- Resource-aware algorithm design
-
----
-
-## Academic Context
-
-Developed during the Advanced Databases course (Université Clermont
-Auvergne, 2025), bridging theoretical database algorithms with practical
-implementation.
-
----
-
-## Possible Extensions
-
-- Heap-based k-way merge optimization
-- Parallel merging
-- Dynamic memory sizing
-- Streaming input support
-- Index-based sorting
+[Original assignment](docs/tp2.pdf) · [Assignment answers](docs/TP2_Reponses_Erkin_Tunc_Boya.pdf) · [License](LICENSE)
