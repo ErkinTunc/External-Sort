@@ -1,7 +1,9 @@
 package external_sort.integration;
 
+import external_sort.ExternalSort;
 import external_sort.ExternalSortTestSupport;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -168,5 +170,25 @@ class FragmentMergeTest extends ExternalSortTestSupport {
 
         assertEquals(expected, sortCsv(
                 file, new String[] { "City" }, "TXT", 3));
+    }
+
+    // ----- Tests: Cache Cleanup -----
+
+    @Test
+    @DisplayName("Clear all cache slots after merging")
+    void clearAllCacheSlotsAfterMerging() throws IOException {
+        Path file = createCsv("Id\n5\n4\n3\n2\n1\n");
+
+        ExternalSort sorter = new ExternalSort(
+                file.toString(),
+                new String[] { "Id" },
+                "NUM",
+                4);
+
+        readOutputAfter(sorter::sort);
+
+        assertEquals(
+                "[null, null, null, null]",
+                sorter.toString());
     }
 }
