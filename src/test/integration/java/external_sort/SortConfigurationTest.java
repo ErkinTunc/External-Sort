@@ -6,8 +6,10 @@ import org.junit.jupiter.api.Test;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -24,6 +26,8 @@ class SortConfigurationTest extends ExternalSortTestSupport {
     private static final String UNKNOWN_COLUMN = "Country";
     private static final String INVALID_COMPARISON_MODE = "INVALID";
 
+    private static final int SMALL_CACHE_CAPACITY = 3;
+    
     // ----- Fields -----
 
     private Path standardCsv;
@@ -292,6 +296,30 @@ class SortConfigurationTest extends ExternalSortTestSupport {
                     new String[] { CITY_COLUMN });
 
             assertTrue(runDirectories.add(sorter.getRunDir()));
+        }
+    }
+
+    // ----- Tests: Fragment Management -----
+
+    @Test
+    @DisplayName("Avoid empty fragment when cache is full")
+    void avoidEmptyFragmentWhenCacheIsFull() throws IOException {
+        Path file = createCsv("Id\n3\n2\n1\n");
+
+        ExternalSort sorter = new ExternalSort(
+                file.toString(),
+                new String[] { ID_COLUMN },
+                NUMERIC_MODE,
+                SMALL_CACHE_CAPACITY);
+
+        readOutputAfter(sorter::sort);
+
+        try (var fragments = Files.list(sorter.getRunDir())) {
+            assertEquals(
+                    List.of("fragment_0_0.csv"),
+                    fragments.map(Path::getFileName)
+                            .map(Path::toString)
+                            .toList());
         }
     }
 }
