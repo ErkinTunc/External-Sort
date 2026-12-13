@@ -4,7 +4,6 @@
  * Comparateur de n-uplets (tableaux de chaînes) selon une liste d'indices de colonnes.
  * 
  * @author Erkin Tunc BOYA
- * @version 1.5
  * @since   2025-10-01
  */
 

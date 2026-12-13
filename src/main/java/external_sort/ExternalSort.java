@@ -18,7 +18,6 @@ import java.nio.charset.StandardCharsets;
  * M - 1 fragments, reserving the last cache slot for the output tuple.
  *
  * @author Erkin Tunc BOYA
- * @version 1.15
  * @since 2025-10-01
  */
 public class ExternalSort {
@@ -122,50 +121,47 @@ public class ExternalSort {
     }
 
     /**
-     * Resolves one comparison mode per requested column.
-     * Explicit modes are case-insensitive; empty entries are ignored.
+     * Resolves the comparison mode for each sorting column.
+     * Defaults to AUTO when no comparison types are provided.
      *
-     * @param columns  requested sorting columns
-     * @param typesCsv semicolon-separated modes, or null or blank for AUTO
-     * @return comparison modes in column priority order
-     * @throws IllegalArgumentException if the mode count differs from the column
-     *                                  count
-     *                                  or a mode is unknown
+     * @param columns  sorting columns
+     * @param typesCsv semicolon-separated comparison modes
+     * @return comparison modes in column order
+     * @throws IllegalArgumentException if the number of types does not match
+     *                                  the number of columns or an unknown type is
+     *                                  provided
      */
     private static Comparateur.Type[] resolveComparisonTypes(
             String[] columns, String typesCsv) {
 
-        Comparateur.Type[] comparisonTypes;
-
         if (typesCsv == null || typesCsv.trim().isEmpty()) {
-            comparisonTypes = new Comparateur.Type[columns.length];
+            Comparateur.Type[] comparisonTypes = new Comparateur.Type[columns.length];
             Arrays.fill(comparisonTypes, Comparateur.Type.AUTO);
-        } else {
-            String[] requestedTypes = Arrays.stream(typesCsv.split(";"))
-                    .map(String::trim)
-                    .filter(value -> !value.isEmpty())
-                    .toArray(String[]::new);
+            return comparisonTypes;
+        }
 
-            if (requestedTypes.length != columns.length) {
-                throw new IllegalArgumentException(
-                        "Le nombre de types doit égaler le nombre de colonnes. Ex: \"TXT;NUM\"");
-            }
+        String[] requestedTypes = Arrays.stream(typesCsv.split(";"))
+                .map(String::trim)
+                .filter(value -> !value.isEmpty())
+                .toArray(String[]::new);
 
-            comparisonTypes = new Comparateur.Type[requestedTypes.length];
+        if (requestedTypes.length != columns.length) {
+            throw new IllegalArgumentException(
+                    "Le nombre de types doit égaler le nombre de colonnes. Ex: \"TXT;NUM\"");
+        }
 
-            for (int i = 0; i < requestedTypes.length; i++) {
-                String normalizedType = requestedTypes[i].trim().toUpperCase();
+        Comparateur.Type[] comparisonTypes = new Comparateur.Type[requestedTypes.length];
 
-                if (normalizedType.equals("NUM"))
-                    comparisonTypes[i] = Comparateur.Type.NUM;
-                else if (normalizedType.equals("TXT"))
-                    comparisonTypes[i] = Comparateur.Type.TXT;
-                else if (normalizedType.equals("AUTO") || normalizedType.isEmpty())
-                    comparisonTypes[i] = Comparateur.Type.AUTO;
-                else
-                    throw new IllegalArgumentException(
-                            "Type inconnu: " + requestedTypes[i] + " (attendu NUM/TXT/AUTO)");
-            }
+        for (int i = 0; i < requestedTypes.length; i++) {
+            String normalizedType = requestedTypes[i].toUpperCase();
+
+            comparisonTypes[i] = switch (normalizedType) {
+                case "NUM" -> Comparateur.Type.NUM;
+                case "TXT" -> Comparateur.Type.TXT;
+                case "AUTO" -> Comparateur.Type.AUTO;
+                default -> throw new IllegalArgumentException(
+                        "Type inconnu: " + requestedTypes[i] + " (attendu NUM/TXT/AUTO)");
+            };
         }
 
         return comparisonTypes;
