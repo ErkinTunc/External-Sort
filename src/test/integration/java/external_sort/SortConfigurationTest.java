@@ -25,7 +25,7 @@ class SortConfigurationTest extends ExternalSortTestSupport {
 
         String[] expected = { "Id", "City", "Population" };
 
-        assertArrayEquals(expected, sorter.header);
+        assertArrayEquals(expected, sorter.getHeader());
     }
 
     @Test
@@ -37,7 +37,7 @@ class SortConfigurationTest extends ExternalSortTestSupport {
                 file.toString(),
                 new String[] { "City" });
 
-        assertEquals(file.toString(), sorter.path);
+        assertEquals(file.toString(), sorter.getPath());
     }
 
     @Test
@@ -49,8 +49,8 @@ class SortConfigurationTest extends ExternalSortTestSupport {
                 file.toString(),
                 new String[] { "City" });
 
-        assertEquals(10, sorter.cache.length);
-        assertEquals(3, sorter.cache[0].length);
+        assertEquals(10, sorter.getCacheCapacity());
+        assertEquals(3, sorter.getCacheColumnCount());
     }
 
     // -------------- Tests: Column Resolution -----------------
@@ -66,7 +66,7 @@ class SortConfigurationTest extends ExternalSortTestSupport {
 
         int[] expected = { 2, 1 };
 
-        assertArrayEquals(expected, sorter.comparator.columnIndices);
+        assertArrayEquals(expected, sorter.getComparator().getColumnIndices());
     }
 
     @Test
@@ -104,7 +104,7 @@ class SortConfigurationTest extends ExternalSortTestSupport {
                 Comparateur.Type.AUTO
         };
 
-        assertArrayEquals(expected, sorter.comparator.comparisonTypes);
+        assertArrayEquals(expected, sorter.getComparator().getComparisonTypes());
     }
 
     @Test
@@ -122,7 +122,7 @@ class SortConfigurationTest extends ExternalSortTestSupport {
                 Comparateur.Type.NUM
         };
 
-        assertArrayEquals(expected, sorter.comparator.comparisonTypes);
+        assertArrayEquals(expected, sorter.getComparator().getComparisonTypes());
     }
 
     @Test
@@ -140,7 +140,7 @@ class SortConfigurationTest extends ExternalSortTestSupport {
                 Comparateur.Type.NUM
         };
 
-        assertArrayEquals(expected, sorter.comparator.comparisonTypes);
+        assertArrayEquals(expected, sorter.getComparator().getComparisonTypes());
     }
 
     @Test
@@ -157,7 +157,7 @@ class SortConfigurationTest extends ExternalSortTestSupport {
                 Comparateur.Type.AUTO
         };
 
-        assertArrayEquals(expected, sorter.comparator.comparisonTypes);
+        assertArrayEquals(expected, sorter.getComparator().getComparisonTypes());
     }
 
     @Test
@@ -172,7 +172,7 @@ class SortConfigurationTest extends ExternalSortTestSupport {
 
         assertEquals(
                 Comparateur.Type.AUTO,
-                sorter.comparator.comparisonTypes[0]);
+                sorter.getComparator().getComparisonTypes()[0]);
     }
 
     @Test
@@ -190,7 +190,7 @@ class SortConfigurationTest extends ExternalSortTestSupport {
                 Comparateur.Type.NUM
         };
 
-        assertArrayEquals(expected, sorter.comparator.comparisonTypes);
+        assertArrayEquals(expected, sorter.getComparator().getComparisonTypes());
     }
 
     // -------------- Tests: Comparison Mode Validation -----------------
@@ -258,6 +258,25 @@ class SortConfigurationTest extends ExternalSortTestSupport {
 
         assertArrayEquals(
                 new String[] { "Id", "City", "Population" },
-                sorter.header);
+                sorter.getHeader());
+    }
+
+    // ----- Tests: Encapsulation -----
+
+    @Test
+    @DisplayName("Protect header from external modification")
+    void protectHeaderFromExternalModification() throws IOException {
+        Path file = createCsv("Id;City\n1;Paris\n");
+
+        ExternalSort sorter = new ExternalSort(
+                file.toString(),
+                new String[] { "City" });
+
+        String[] header = sorter.getHeader();
+        header[0] = "Invalid";
+
+        assertArrayEquals(
+                new String[] { "Id", "City" },
+                sorter.getHeader());
     }
 }

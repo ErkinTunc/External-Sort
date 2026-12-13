@@ -22,8 +22,8 @@ class Comparateur implements Comparator<String[]> {
 
     // ----- Fields -----
 
-    public final int[] columnIndices;
-    public final Type[] comparisonTypes;
+    private final int[] columnIndices;
+    private final Type[] comparisonTypes;
 
     // ----- Constructors -----
 
@@ -46,7 +46,7 @@ class Comparateur implements Comparator<String[]> {
                     "indices et types doivent avoir la même longueur");
         }
 
-        this.columnIndices = columnIndices;
+        this.columnIndices = columnIndices.clone();
         this.comparisonTypes = comparisonTypes.clone();
     }
 
@@ -56,6 +56,16 @@ class Comparateur implements Comparator<String[]> {
         Type[] comparisonTypes = new Type[size];
         Arrays.fill(comparisonTypes, Type.AUTO);
         return comparisonTypes;
+    }
+
+    // ----- Accessors -----
+
+    int[] getColumnIndices() {
+        return columnIndices.clone();
+    }
+
+    Type[] getComparisonTypes() {
+        return comparisonTypes.clone();
     }
 
     // ----- Comparison Logic -----

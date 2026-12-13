@@ -30,10 +30,10 @@ public class ExternalSort {
     // progress.
     private static final int DEFAULT_CACHE_CAPACITY = 10;
     private final int cacheCapacity;
-    public final String[][] cache;
-    public final String path;
-    public final String[] header;
-    public final Comparateur comparator;
+    private final String[][] cache;
+    private final String path;
+    private final String[] header;
+    private final Comparateur comparator;
 
     private final Path runDir;
     private final Path outputDir;
@@ -183,6 +183,28 @@ public class ExternalSort {
         }
 
         return comparisonTypes;
+    }
+
+    // ----- Accessors -----
+
+    String getPath() {
+        return path;
+    }
+
+    String[] getHeader() {
+        return header.clone();
+    }
+
+    int getCacheCapacity() {
+        return cache.length;
+    }
+
+    int getCacheColumnCount() {
+        return cache[0].length;
+    }
+
+    Comparateur getComparator() {
+        return comparator;
     }
 
     // ----- Sorting Logic -----
