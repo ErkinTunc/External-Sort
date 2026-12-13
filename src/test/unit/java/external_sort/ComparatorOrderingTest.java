@@ -1,6 +1,7 @@
 package external_sort;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -210,5 +211,35 @@ class ComparatorOrderingTest {
         String[] second = { "Clermont" };
 
         assertEquals(0, emptyComparateur.compare(first, second));
+    }
+
+    // ----- Tests: Comparator Contract -----
+
+    @Test
+    @DisplayName("Preserve transitivity in AUTO mode")
+    void preserveTransitivityInAutoMode() {
+        String[] first = { "2" };
+        String[] second = { "10" };
+        String[] third = { "1a" };
+
+        assertTrue(comparateur.compare(first, second) < 0);
+        assertTrue(comparateur.compare(second, third) < 0);
+        assertTrue(comparateur.compare(first, third) < 0);
+    }
+
+    @Test
+    @DisplayName("Preserve transitivity in NUM mode")
+    void preserveTransitivityInNumericMode() {
+        Comparateur numericComparateur = new Comparateur(
+                new int[] { 0 },
+                new Comparateur.Type[] { Comparateur.Type.NUM });
+
+        String[] first = { "2" };
+        String[] second = { "10" };
+        String[] third = { "1a" };
+
+        assertTrue(numericComparateur.compare(first, second) < 0);
+        assertTrue(numericComparateur.compare(second, third) < 0);
+        assertTrue(numericComparateur.compare(first, third) < 0);
     }
 }
