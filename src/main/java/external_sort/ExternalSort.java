@@ -12,20 +12,21 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * Sorts semicolon-separated CSV files using disk-backed merge sort.
- * Initial fragments contain at most cacheCapacity data rows. Each merge
- * combines at most
- * cacheCapacity - 1 fragments, reserving the last cache slot for the output
- * tuple.
+ * Initial fragments contain at most {@code cacheCapacity} data rows.
+ * Each merge combines at most {@code cacheCapacity - 1} fragments,
+ * reserving the last cache slot for the output tuple.
+ * Each sorter has its own run directory, but all sorters share the final
+ * output path. Concurrent sorting is therefore not supported.
  *
  * @author Erkin Tunc BOYA
  * @since 2025-10-01
  */
 public class ExternalSort {
 
-    // ----- Constants -----
+    // --------------- Constants ---------------
 
-    // Cache capacity in rows; cacheCapacity must be at least 3 for merging to
-    // progress.
+    // At least three cache slots are needed to merge two inputs and hold one output
+    // tuple.
     private static final int DEFAULT_CACHE_CAPACITY = 10;
     private static final int MIN_CACHE_CAPACITY = 3;
 
@@ -44,7 +45,7 @@ public class ExternalSort {
     private static final Path FRAGMENTS_DIRECTORY = Paths.get("tmp", "fragments");
     private static final Path OUTPUT_DIRECTORY = Paths.get("output");
 
-    // ----- Fields -----
+    // --------------- Fields ---------------
 
     private final int cacheCapacity;
     private final String[][] cache;
@@ -55,7 +56,7 @@ public class ExternalSort {
     private final Path runDir;
     private final Path outputDir;
 
-    // ----- Constructors -----
+    // --------------- Constructors ---------------
 
     public ExternalSort(String path, String[] columns) throws IOException {
         this(path, columns, null);
@@ -74,12 +75,11 @@ public class ExternalSort {
      * @param columns       sorting columns in priority order
      * @param typesCsv      comparison modes; null or blank selects AUTO
      * @param cacheCapacity maximum number of rows in the cache
-     * @throws IllegalArgumentException if the capacity is below 3
-     *                                  or the comparison mode configuration is
-     *                                  invalid
+     * @throws IllegalArgumentException if the capacity is below 3 or the
+     *                                  comparison mode configuration is invalid
      * @throws IOException              if the input cannot be read or is empty
-     * @throws RuntimeException         if a requested column is unknown
-     *                                  or the run directory cannot be created
+     * @throws RuntimeException         if a requested column is unknown or the
+     *                                  run directory cannot be created
      */
     public ExternalSort(String path, String[] columns,
             String typesCsv, int cacheCapacity) throws IOException {
@@ -102,11 +102,10 @@ public class ExternalSort {
         this.cache = new String[cacheCapacity][header.length];
     }
 
-    // --- Helper Methods ---
+    // ------- Helper Methods -------
 
     /**
-     * Reads the UTF-8 header without trimming column names or dropping empty
-     * fields.
+     * Reads the UTF-8 header, preserving whitespace and empty column names.
      *
      * @param path path to the input CSV file
      * @return column names in file order
@@ -155,14 +154,15 @@ public class ExternalSort {
 
     /**
      * Resolves the comparison mode for each sorting column.
-     * Defaults to AUTO when no comparison types are provided.
+     * Defaults to AUTO for null or blank configurations.
+     * Otherwise, trims mode names, ignores empty entries and matches
+     * supported modes without regard to case.
      *
      * @param columns  sorting columns
      * @param typesCsv semicolon-separated comparison modes
      * @return comparison modes in column order
      * @throws IllegalArgumentException if the number of types does not match
-     *                                  the number of columns or an unknown type is
-     *                                  provided
+     *                                  the number of columns or a mode is unknown
      */
     private static Comparateur.Type[] resolveComparisonTypes(
             String[] columns, String typesCsv) {
@@ -200,7 +200,7 @@ public class ExternalSort {
         return comparisonTypes;
     }
 
-    // ----- Accessors -----
+    // --------------- Accessors ---------------
 
     String getPath() {
         return path;
@@ -226,14 +226,17 @@ public class ExternalSort {
         return runDir;
     }
 
-    // ----- Sorting Logic -----
+    // --------------- Sorting Logic ---------------
 
     /**
-     * Sorts the input in bounded-size fragments and writes output/sorted.csv.
-     * Replaces an existing output file when data rows are present. A header-only
-     * input leaves the output untouched. The input file is not modified.
+     * Sorts the input in bounded-size fragments and writes
+     * {@code output/sorted.csv}.
+     * Replaces an existing output file when data rows are present.
+     * A header-only input leaves the output untouched.
+     * The input and output must refer to different files to preserve the input.
      *
-     * @throws IOException if reading, merging or writing fails
+     * @throws IOException      if reading, merging or writing fails
+     * @throws RuntimeException if the output directory cannot be created
      */
     public void sort() throws IOException {
         int totalTuples = createInitialFragments();
@@ -252,7 +255,7 @@ public class ExternalSort {
         writeFinalOutput(finalLevel);
     }
 
-    // --- Helper Methods ---
+    // ------- Helper Methods -------
 
     /**
      * Merges successive levels until only one sorted fragment remains.
@@ -289,6 +292,14 @@ public class ExternalSort {
         return level;
     }
 
+    /**
+     * Copies the final sorted fragment to the output directory, replacing
+     * any existing output file. The original fragment remains on disk.
+     *
+     * @param level level containing the final sorted fragment
+     * @throws IOException      if copying fails
+     * @throws RuntimeException if the output directory cannot be created
+     */
     private void writeFinalOutput(int level) throws IOException {
         Path finalFragment = getFragmentPath(level, 0);
 
@@ -303,12 +314,11 @@ public class ExternalSort {
         System.out.println("[Sortie] Fichier final : " + finalOutput);
     }
 
-    // ----- Initial Fragment Creation -----
+    // --------------- Initial Fragment Creation ---------------
 
     /**
-     * Reads data rows in batches of at most cacheCapacity and writes sorted
-     * level-zero
-     * fragments.
+     * Reads data rows in batches of at most {@code cacheCapacity} rows
+     * and writes sorted level-zero fragments.
      * The header is excluded from the row count and written to each fragment.
      *
      * @return total number of data rows read
@@ -322,7 +332,7 @@ public class ExternalSort {
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(new FileInputStream(this.path), StandardCharsets.UTF_8))) {
 
-            reader.readLine(); // The header is stored separately from data rows.
+            reader.readLine(); // Skip the header already stored by the constructor.
 
             String line;
             while ((line = reader.readLine()) != null) {
@@ -344,7 +354,7 @@ public class ExternalSort {
         return totalTuples;
     }
 
-    // --- Helper Methods ---
+    // ------- Helper Methods -------
 
     private void saveSortedFragment(int cacheSize, int fragmentNumber) throws IOException {
         sortCache(cacheSize);
@@ -357,12 +367,12 @@ public class ExternalSort {
     }
 
     /**
-     * Writes the header and non-null rows from the occupied cache prefix.
+     * Writes the header and non-null rows from the specified cache prefix in UTF-8.
      *
      * @param path   destination CSV file
      * @param header column names to write first
-     * @param size   number of cache slots to inspect, from 0 to cacheCapacity
-     *               inclusive
+     * @param size   number of cache slots to inspect, from 0 to
+     *               {@code cacheCapacity} inclusive
      * @throws IllegalArgumentException if size is outside the permitted range
      * @throws IOException              if writing fails
      */
@@ -372,7 +382,7 @@ public class ExternalSort {
             throw new IllegalArgumentException("taille doit etre dans l'intervalle [0, M]");
         }
 
-        try (FileWriter writer = new FileWriter(path.toFile())) {
+        try (FileWriter writer = new FileWriter(path.toFile(), StandardCharsets.UTF_8)) {
             writeCsvLine(writer, header);
 
             for (int i = 0; i < size; i++) {
@@ -383,18 +393,20 @@ public class ExternalSort {
         }
     }
 
-    // ----- Fragment Merging -----
+    // --------------- Fragment Merging ---------------
 
     /**
      * Merges consecutive sorted fragments from one level into the next level.
-     * The last cache slot is reserved for output, leaving cacheCapacity - 1
-     * input slots.
+     * The last cache slot is reserved for output, leaving
+     * {@code cacheCapacity - 1} input slots.
+     * Open readers are closed and the cache is cleared after the merge attempt.
      *
      * @param level         input fragment level
      * @param startIndex    index of the first input fragment
      * @param fragmentCount number of input fragments
      * @param outputIndex   index of the resulting fragment
-     * @throws IllegalArgumentException if fragmentCount exceeds cacheCapacity - 1
+     * @throws IllegalArgumentException if {@code fragmentCount} exceeds
+     *                                  {@code cacheCapacity - 1}
      * @throws IOException              if reading or writing fails
      */
     private void mergeGroup(int level, int startIndex,
@@ -413,7 +425,7 @@ public class ExternalSort {
 
             Path outputFragmentPath = getFragmentPath(level + 1, outputIndex);
 
-            try (FileWriter writer = new FileWriter(outputFragmentPath.toFile())) {
+            try (FileWriter writer = new FileWriter(outputFragmentPath.toFile(), StandardCharsets.UTF_8)) {
                 writeCsvLine(writer, header);
                 loadFirstTuples(readers);
                 mergeTuples(readers, writer);
@@ -424,8 +436,18 @@ public class ExternalSort {
         }
     }
 
-    // --- Helper Methods ---
+    // ------- Helper Methods -------
 
+    /**
+     * Opens consecutive input fragments in UTF-8 and stores their readers
+     * in the supplied array. The caller must close all successfully opened
+     * readers, including when a later fragment fails to open.
+     *
+     * @param readers    array to populate with input readers
+     * @param level      input fragment level
+     * @param startIndex index of the first input fragment
+     * @throws IOException if a fragment cannot be opened
+     */
     private void openFragmentReaders(
             BufferedReader[] readers, int level, int startIndex)
             throws IOException {
@@ -440,6 +462,13 @@ public class ExternalSort {
         }
     }
 
+    /**
+     * Skips each fragment header and loads its first data row into the
+     * corresponding cache slot. Empty fragments are represented by null.
+     *
+     * @param readers input readers positioned at their fragment headers
+     * @throws IOException if a fragment cannot be read
+     */
     private void loadFirstTuples(BufferedReader[] readers) throws IOException {
         for (int j = 0; j < readers.length; j++) {
             readers[j].readLine(); // Each fragment repeats the header.
@@ -500,6 +529,12 @@ public class ExternalSort {
         return minIndex;
     }
 
+    /**
+     * Closes all successfully opened readers, including after a partial
+     * failure. Individual close failures do not prevent further cleanup.
+     *
+     * @param readers array of readers, possibly containing null entries
+     */
     private void closeReaders(BufferedReader[] readers) {
         for (BufferedReader reader : readers) {
             if (reader == null)
@@ -513,7 +548,7 @@ public class ExternalSort {
         }
     }
 
-    // ----- CSV Utilities -----
+    // --------------- CSV Utilities ---------------
 
     /**
      * Splits a semicolon-separated line, preserves empty fields and trims values.
@@ -552,8 +587,15 @@ public class ExternalSort {
         writer.append(lineBuilder);
     }
 
-    // ----- File and Directory Management -----
+    // --------------- File and Directory Management ---------------
 
+    /**
+     * Creates a unique run directory under the shared fragments directory
+     * to prevent collisions between sorter instances.
+     *
+     * @return path to the newly created run directory
+     * @throws RuntimeException if directory creation fails
+     */
     private static Path createRunDir() {
         try {
             Files.createDirectories(FRAGMENTS_DIRECTORY);
@@ -583,9 +625,10 @@ public class ExternalSort {
     }
 
     /**
-     * Attempts to delete each fragment from a completed merge level up to three
-     * times.
-     * Logs a warning if a fragment remains on disk.
+     * Attempts to delete each fragment from a completed merge level up to
+     * {@code MAX_DELETE_ATTEMPTS} times.
+     * Retries after a short pause and logs a warning if a fragment remains.
+     * Interrupted retry sleeps are ignored by the current implementation.
      *
      * @param level         merge level to clean up
      * @param fragmentCount number of fragments in that level
@@ -598,7 +641,7 @@ public class ExternalSort {
                 deleted = temporaryFragment.delete();
                 if (deleted)
                     break;
-                // Retry after a short pause and GC to mitigate transient Windows file locks.
+                // Request GC and pause before retrying to mitigate transient file locks.
                 System.gc();
                 try {
                     Thread.sleep(DELETE_RETRY_DELAY_MS);
@@ -613,7 +656,7 @@ public class ExternalSort {
         }
     }
 
-    // ----- Object Representation -----
+    // --------------- Object Representation ---------------
 
     public String toString() {
         return Arrays.toString(this.cache);

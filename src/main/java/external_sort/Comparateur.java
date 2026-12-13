@@ -6,27 +6,29 @@ import java.util.Comparator;
 
 /**
  * Compares tuples using selected columns in priority order.
- * Empty and null values are ordered before non-empty values.
- * NUM and AUTO use numeric comparison when both values contain only digits;
- * otherwise, they use lexicographic comparison.
+ * Null and empty values precede non-empty values after normalization.
+ * TXT uses lexicographic comparison.
+ * NUM and AUTO order numeric values before text values.
+ * Numeric values are compared numerically, while text values
+ * are compared lexicographically.
  *
  * @author Erkin Tunc BOYA
  * @since 2025-10-01
  */
 class Comparateur implements Comparator<String[]> {
 
-    // ----- Comparison Types -----
+    // --------------- Comparison Types ---------------
 
     public enum Type {
         NUM, TXT, AUTO
     }
 
-    // ----- Fields -----
+    // --------------- Fields ---------------
 
     private final int[] columnIndices;
     private final Type[] comparisonTypes;
 
-    // ----- Constructors -----
+    // --------------- Constructors ---------------
 
     public Comparateur(int[] columnIndices) {
         this(columnIndices, createDefaultTypes(columnIndices.length));
@@ -34,6 +36,8 @@ class Comparateur implements Comparator<String[]> {
 
     /**
      * Configures a comparison mode for each selected column.
+     * Creates defensive copies to prevent external modifications
+     * from affecting the comparator configuration.
      *
      * @param columnIndices   column indices in priority order
      * @param comparisonTypes corresponding comparison modes
@@ -51,7 +55,7 @@ class Comparateur implements Comparator<String[]> {
         this.comparisonTypes = comparisonTypes.clone();
     }
 
-    // --- Helper Methods ---
+    // ------- Helper Methods -------
 
     private static Type[] createDefaultTypes(int size) {
         Type[] comparisonTypes = new Type[size];
@@ -59,7 +63,7 @@ class Comparateur implements Comparator<String[]> {
         return comparisonTypes;
     }
 
-    // ----- Accessors -----
+    // --------------- Accessors ---------------
 
     int[] getColumnIndices() {
         return columnIndices.clone();
@@ -69,11 +73,13 @@ class Comparateur implements Comparator<String[]> {
         return comparisonTypes.clone();
     }
 
-    // ----- Comparison Logic -----
+    // --------------- Comparison Logic ---------------
 
     /**
-     * Compares tuples using the first selected column with unequal values.
-     * Subsequent columns are considered only when previous values are equal.
+     * Compares tuples according to the configured column priorities.
+     * Returns the first non-zero comparison result.
+     * Subsequent columns are considered only when previous values
+     * compare equally.
      *
      * @param tuple1 first tuple
      * @param tuple2 second tuple
@@ -98,16 +104,16 @@ class Comparateur implements Comparator<String[]> {
         return 0;
     }
 
-    // --- Helper Methods ---
+    // ------- Helper Methods -------
 
     /**
      * Compares normalized values according to the selected comparison mode.
-     * Empty values take precedence over non-empty values.
+     * Empty values precede non-empty values regardless of the comparison mode.
      *
      * @param value1 first normalized value
      * @param value2 second normalized value
      * @param type   comparison mode
-     * @return comparison result
+     * @return negative, zero or positive according to the value ordering
      */
     private static int compareValues(String value1, String value2, Type type) {
         if (value1.isEmpty() && value2.isEmpty())
@@ -123,6 +129,15 @@ class Comparateur implements Comparator<String[]> {
         };
     }
 
+    /**
+     * Compares numeric strings using arbitrary-precision integers
+     * to avoid overflow beyond the long range.
+     * Leading zeros do not affect numeric equality.
+     *
+     * @param value1 first validated numeric string
+     * @param value2 second validated numeric string
+     * @return negative, zero or positive according to the numeric ordering
+     */
     private static int compareNumeric(String value1, String value2) {
         BigInteger number1 = new BigInteger(value1);
         BigInteger number2 = new BigInteger(value2);
@@ -131,12 +146,14 @@ class Comparateur implements Comparator<String[]> {
     }
 
     /**
-     * Orders numeric values before text values to ensure transitive ordering.
-     * Values of the same category are compared numerically or lexicographically.
+     * Orders numeric values before text values to preserve transitivity
+     * when comparing mixed value types.
+     * Numeric pairs are compared numerically, while text pairs
+     * are compared lexicographically.
      *
      * @param value1 first non-empty normalized value
      * @param value2 second non-empty normalized value
-     * @return comparison result
+     * @return negative, zero or positive according to the value ordering
      */
     private static int compareNumericOrLexical(String value1, String value2) {
         boolean firstIsNumeric = isNumeric(value1);
@@ -154,20 +171,21 @@ class Comparateur implements Comparator<String[]> {
         return value1.compareTo(value2);
     }
 
-    // ----- Value Normalization -----
+    // --------------- Value Normalization ---------------
 
     private static String normalize(String value) {
         return value == null ? "" : value.trim();
     }
 
-    // ----- Numeric Validation -----
+    // --------------- Numeric Validation ---------------
 
     /**
-     * Checks whether a value contains only ASCII digits.
-     * Empty strings must be handled before calling this method.
+     * Checks whether a non-empty value contains only ASCII digits.
+     * Signed numbers and decimal values are treated as text.
+     * Empty values must be handled before calling this method.
      *
-     * @param value value to inspect
-     * @return false if any character is outside the range 0-9
+     * @param value non-empty normalized value to inspect
+     * @return true if all characters are ASCII digits, false otherwise
      */
     private static boolean isNumeric(String value) {
         for (int i = 0; i < value.length(); i++) {

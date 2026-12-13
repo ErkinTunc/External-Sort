@@ -6,9 +6,13 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.util.Arrays;
 
+/**
+ * Provides the command-line interface for the external sorting engine.
+ * Validates input arguments, configures the sorter and reports execution time.
+ */
 public class App {
 
-    // ----- Constants -----
+    // --------------- Constants ---------------
 
     private static final int MIN_ARGUMENT_COUNT = 2;
 
@@ -18,14 +22,15 @@ public class App {
 
     private static final String ARGUMENT_SEPARATOR = ";";
 
-    // ----- Entry Point -----
+    // --------------- Entry Point ---------------
 
     /**
-     * Runs the external sort from command-line arguments.
-     * Uses automatic comparison modes when no types are provided.
+     * Executes external sorting using the supplied command-line arguments.
+     * Displays usage instructions when required arguments are missing.
+     * Defaults to AUTO comparison mode when no types are provided.
      *
      * @param args CSV file path, sorting columns and optional comparison types
-     * @throws Exception if validation or sorting fails
+     * @throws Exception if input validation or sorting fails
      */
     public static void main(String[] args) throws Exception {
         if (args.length < MIN_ARGUMENT_COUNT) {
@@ -45,7 +50,7 @@ public class App {
         printExecutionTime(startTime);
     }
 
-    // --- Helper Methods ---
+    // ------- Helper Methods -------
 
     private static void printUsage() {
         System.out.println("Le premier argument est un fichier CSV");
@@ -55,6 +60,14 @@ public class App {
         System.out.println("PowerShell: utilisez des guillemets pour ';' : \"COL1;COL2\"");
     }
 
+    /**
+     * Validates that the supplied path refers to an existing regular file
+     * rather than a missing file or directory.
+     *
+     * @param inputPath path supplied through the command line
+     * @return the original validated input path
+     * @throws FileNotFoundException if the path does not refer to an existing file
+     */
     private static String validateInputFile(String inputPath)
             throws FileNotFoundException {
 
@@ -69,13 +82,16 @@ public class App {
     }
 
     /**
-     * Parses semicolon-separated column names, ignoring empty entries
-     * and surrounding whitespace.
+     * Parses semicolon-separated column names while preserving their priority
+     * order.
+     * Removes surrounding whitespace and ignores empty entries.
+     * Rejects arguments containing only comparison mode names to prevent
+     * confusion between column and type arguments.
      *
      * @param columnArgument raw column argument
-     * @return column names in the requested order
+     * @return non-empty column names in the requested order
      * @throws IllegalArgumentException if no valid columns are provided
-     *         or the argument contains only comparison mode names
+     *                                  or all entries are comparison mode names
      */
     private static String[] parseColumns(String columnArgument) {
         String[] columns = Arrays.stream(columnArgument.split(ARGUMENT_SEPARATOR))
@@ -88,7 +104,7 @@ public class App {
                     "Aucune colonne valide fournie. Exemple: \"REG;COM\"");
         }
 
-        // Detect when comparison modes are passed instead of column names.
+        // Guard against accidentally passing comparison modes as the column argument.
         boolean looksLikeTypesOnly = Arrays.stream(columns)
                 .allMatch(value -> value.equalsIgnoreCase("TXT")
                         || value.equalsIgnoreCase("NUM")
