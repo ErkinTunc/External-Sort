@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @DisplayName("CSV Parsing")
 class CsvParsingTest {
 
-    // -------------- Tests: Basic CSV Parsing -----------------
+    // ----- Tests: Basic CSV Parsing -----
 
     @Test
     @DisplayName("Parse standard CSV line")
@@ -40,7 +40,7 @@ class CsvParsingTest {
         assertArrayEquals(expected, ExternalSort.parseCsvLine(line));
     }
 
-    // -------------- Tests: Empty Field Preservation -----------------
+    // ----- Tests: Empty Field Preservation -----
 
     @Test
     @DisplayName("Preserve empty fields")
@@ -72,7 +72,7 @@ class CsvParsingTest {
         assertArrayEquals(expected, ExternalSort.parseCsvLine(line));
     }
 
-    // -------------- Tests: Input Normalization -----------------
+    // ----- Tests: Input Normalization -----
 
     @Test
     @DisplayName("Remove whitespace around fields")

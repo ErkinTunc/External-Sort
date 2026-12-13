@@ -12,11 +12,18 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@DisplayName("Fragment Merging")
 class FragmentMergeTest extends ExternalSortTestSupport {
 
-    // ---------- Tests: Fragment Generation -----------
+    // ----- Constants -----
+
+    private static final int SMALL_CACHE_CAPACITY = 3;
+    private static final int CLEANUP_TEST_CACHE_CAPACITY = 4;
+
+    // ----- Tests: Fragment Generation -----
 
     @Test
+    @DisplayName("Sort file smaller than cache")
     void sortFileSmallerThanCache() throws IOException {
         Path file = createCsv(
                 "Id\n" +
@@ -29,10 +36,11 @@ class FragmentMergeTest extends ExternalSortTestSupport {
                 "2");
 
         assertEquals(expected, sortCsv(
-                file, new String[] { "Id" }, "NUM", 3));
+                file, new String[] { ID_COLUMN }, NUMERIC_MODE, SMALL_CACHE_CAPACITY));
     }
 
     @Test
+    @DisplayName("Sort file equal to cache size")
     void sortFileEqualToCacheSize() throws IOException {
         Path file = createCsv(
                 "Id\n" +
@@ -47,10 +55,11 @@ class FragmentMergeTest extends ExternalSortTestSupport {
                 "3");
 
         assertEquals(expected, sortCsv(
-                file, new String[] { "Id" }, "NUM", 3));
+                file, new String[] { ID_COLUMN }, NUMERIC_MODE, SMALL_CACHE_CAPACITY));
     }
 
     @Test
+    @DisplayName("Sort file larger than cache")
     void sortFileLargerThanCache() throws IOException {
         Path file = createCsv(
                 "Id\n" +
@@ -67,12 +76,13 @@ class FragmentMergeTest extends ExternalSortTestSupport {
                 "4");
 
         assertEquals(expected, sortCsv(
-                file, new String[] { "Id" }, "NUM", 3));
+                file, new String[] { ID_COLUMN }, NUMERIC_MODE, SMALL_CACHE_CAPACITY));
     }
 
-    // ---------- Tests: Merge Behavior -----------
+    // ----- Tests: Merge Behavior -----
 
     @Test
+    @DisplayName("Merge two full fragments")
     void mergeTwoFullFragments() throws IOException {
         Path file = createCsv(
                 "Id\n" +
@@ -93,10 +103,11 @@ class FragmentMergeTest extends ExternalSortTestSupport {
                 "6");
 
         assertEquals(expected, sortCsv(
-                file, new String[] { "Id" }, "NUM", 3));
+                file, new String[] { ID_COLUMN }, NUMERIC_MODE, SMALL_CACHE_CAPACITY));
     }
 
     @Test
+    @DisplayName("Merge fragments across multiple passes")
     void mergeFragmentsAcrossMultiplePasses() throws IOException {
         Path file = createCsv(
                 "Id\n" +
@@ -119,10 +130,11 @@ class FragmentMergeTest extends ExternalSortTestSupport {
                 "7");
 
         assertEquals(expected, sortCsv(
-                file, new String[] { "Id" }, "NUM", 3));
+                file, new String[] { ID_COLUMN }, NUMERIC_MODE, SMALL_CACHE_CAPACITY));
     }
 
     @Test
+    @DisplayName("Preserve duplicate values across fragments")
     void preserveDuplicateValuesAcrossFragments() throws IOException {
         Path file = createCsv(
                 "Id\n" +
@@ -143,10 +155,11 @@ class FragmentMergeTest extends ExternalSortTestSupport {
                 "3");
 
         assertEquals(expected, sortCsv(
-                file, new String[] { "Id" }, "NUM", 3));
+                file, new String[] { ID_COLUMN }, NUMERIC_MODE, SMALL_CACHE_CAPACITY));
     }
 
     @Test
+    @DisplayName("Preserve relative order of equal keys across fragments")
     void preserveRelativeOrderOfEqualKeysAcrossFragments()
             throws IOException {
 
@@ -169,7 +182,7 @@ class FragmentMergeTest extends ExternalSortTestSupport {
                 "6;Paris");
 
         assertEquals(expected, sortCsv(
-                file, new String[] { "City" }, "TXT", 3));
+                file, new String[] { CITY_COLUMN }, TEXT_MODE, SMALL_CACHE_CAPACITY));
     }
 
     // ----- Tests: Cache Cleanup -----
@@ -181,9 +194,9 @@ class FragmentMergeTest extends ExternalSortTestSupport {
 
         ExternalSort sorter = new ExternalSort(
                 file.toString(),
-                new String[] { "Id" },
-                "NUM",
-                4);
+                new String[] { ID_COLUMN },
+                NUMERIC_MODE,
+                CLEANUP_TEST_CACHE_CAPACITY);
 
         readOutputAfter(sorter::sort);
 

@@ -27,7 +27,7 @@ class CommandLineTest extends ExternalSortTestSupport {
     @Test
     @DisplayName("Handle missing column argument")
     void handleMissingColumnArgument() {
-        assertDoesNotThrow(() -> App.main(new String[] { "input.csv" }));
+        assertDoesNotThrow(() -> App.main(new String[] { INPUT_FILE_NAME }));
     }
 
     @Test
@@ -57,11 +57,11 @@ class CommandLineTest extends ExternalSortTestSupport {
     @Test
     @DisplayName("Reject missing input file from command line")
     void rejectMissingInputFileFromCommandLine() {
-        Path file = tempDir.resolve("missing.csv");
+        Path file = tempDir.resolve(MISSING_FILE_NAME);
 
         assertThrows(FileNotFoundException.class, () -> App.main(new String[] {
                 file.toString(),
-                "Id"
+                ID_COLUMN
         }));
     }
 
@@ -70,7 +70,7 @@ class CommandLineTest extends ExternalSortTestSupport {
     void rejectDirectoryAsInputFile() {
         assertThrows(FileNotFoundException.class, () -> App.main(new String[] {
                 tempDir.toString(),
-                "Id"
+                ID_COLUMN
         }));
     }
 
@@ -86,7 +86,7 @@ class CommandLineTest extends ExternalSortTestSupport {
 
         List<String> result = readOutputAfter(() -> assertDoesNotThrow(() -> App.main(new String[] {
                 file.toString(),
-                "Id"
+                ID_COLUMN
         })));
 
         List<String> expected = List.of(
@@ -109,7 +109,7 @@ class CommandLineTest extends ExternalSortTestSupport {
         List<String> result = readOutputAfter(() -> assertDoesNotThrow(() -> App.main(new String[] {
                 file.toString(),
                 " ; City ; Population ; ",
-                "TXT;NUM"
+                TEXT_NUMERIC_MODES
         })));
 
         List<String> expected = List.of(
@@ -133,8 +133,8 @@ class CommandLineTest extends ExternalSortTestSupport {
 
         List<String> result = readOutputAfter(() -> assertDoesNotThrow(() -> App.main(new String[] {
                 file.toString(),
-                "Id",
-                "TXT"
+                ID_COLUMN,
+                TEXT_MODE
         })));
 
         List<String> expected = List.of(

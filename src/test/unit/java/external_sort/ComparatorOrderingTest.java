@@ -9,13 +9,23 @@ import static org.junit.jupiter.api.Assertions.*;
 @DisplayName("Comparator Ordering")
 class ComparatorOrderingTest {
 
-    private Comparateur comparateur;
+    // ----- Fields -----
+
+    private Comparateur autoComparator;
+    private Comparateur numericComparator;
+    private Comparateur textComparator;
 
     // ----- Setup -----
 
     @BeforeEach
     void setUp() {
-        comparateur = new Comparateur(new int[] { 0 });
+        autoComparator = new Comparateur(new int[] { 0 });
+        numericComparator = new Comparateur(
+                new int[] { 0 },
+                new Comparateur.Type[] { Comparateur.Type.NUM });
+        textComparator = new Comparateur(
+                new int[] { 0 },
+                new Comparateur.Type[] { Comparateur.Type.TXT });
     }
 
     // ----- Tests: Ordering Behavior -----
@@ -26,7 +36,7 @@ class ComparatorOrderingTest {
         String[] first = { "2" };
         String[] second = { "10" };
 
-        assertTrue(comparateur.compare(first, second) < 0);
+        assertTrue(autoComparator.compare(first, second) < 0);
     }
 
     @Test
@@ -35,7 +45,7 @@ class ComparatorOrderingTest {
         String[] first = { "10" };
         String[] second = { "2" };
 
-        assertTrue(comparateur.compare(first, second) > 0);
+        assertTrue(autoComparator.compare(first, second) > 0);
     }
 
     @Test
@@ -44,7 +54,7 @@ class ComparatorOrderingTest {
         String[] first = { "10" };
         String[] second = { "10" };
 
-        assertEquals(0, comparateur.compare(first, second));
+        assertEquals(0, autoComparator.compare(first, second));
     }
 
     @Test
@@ -53,7 +63,7 @@ class ComparatorOrderingTest {
         String[] first = { "Clermont" };
         String[] second = { "Paris" };
 
-        assertTrue(comparateur.compare(first, second) < 0);
+        assertTrue(autoComparator.compare(first, second) < 0);
     }
 
     // ----- Tests: Comparison Modes -----
@@ -61,66 +71,46 @@ class ComparatorOrderingTest {
     @Test
     @DisplayName("Compare numeric strings as text")
     void compareNumericStringsAsText() {
-        Comparateur textComparateur = new Comparateur(
-                new int[] { 0 },
-                new Comparateur.Type[] { Comparateur.Type.TXT });
-
         String[] first = { "10" };
         String[] second = { "2" };
 
-        assertTrue(textComparateur.compare(first, second) < 0);
+        assertTrue(textComparator.compare(first, second) < 0);
     }
 
     @Test
     @DisplayName("Compare smaller value in NUM mode")
     void compareValuesInNumericMode() {
-        Comparateur numericComparateur = new Comparateur(
-                new int[] { 0 },
-                new Comparateur.Type[] { Comparateur.Type.NUM });
-
         String[] first = { "2" };
         String[] second = { "10" };
 
-        assertTrue(numericComparateur.compare(first, second) < 0);
+        assertTrue(numericComparator.compare(first, second) < 0);
     }
 
     @Test
     @DisplayName("Compare greater value in NUM mode")
     void compareGreaterValueInNumericMode() {
-        Comparateur numericComparateur = new Comparateur(
-                new int[] { 0 },
-                new Comparateur.Type[] { Comparateur.Type.NUM });
-
         String[] first = { "10" };
         String[] second = { "2" };
 
-        assertTrue(numericComparateur.compare(first, second) > 0);
+        assertTrue(numericComparator.compare(first, second) > 0);
     }
 
     @Test
     @DisplayName("Compare equivalent numeric values")
     void compareEquivalentNumericValues() {
-        Comparateur numericComparateur = new Comparateur(
-                new int[] { 0 },
-                new Comparateur.Type[] { Comparateur.Type.NUM });
-
         String[] first = { "02" };
         String[] second = { "2" };
 
-        assertEquals(0, numericComparateur.compare(first, second));
+        assertEquals(0, numericComparator.compare(first, second));
     }
 
     @Test
     @DisplayName("Compare equal values in TXT mode")
     void compareEqualValuesInTextMode() {
-        Comparateur textComparateur = new Comparateur(
-                new int[] { 0 },
-                new Comparateur.Type[] { Comparateur.Type.TXT });
-
         String[] first = { "Paris" };
         String[] second = { "Paris" };
 
-        assertEquals(0, textComparateur.compare(first, second));
+        assertEquals(0, textComparator.compare(first, second));
     }
 
     // ----- Tests: Mixed Value Ordering -----
@@ -128,27 +118,19 @@ class ComparatorOrderingTest {
     @Test
     @DisplayName("Order numeric values before text in NUM mode")
     void orderNumericBeforeTextInNumericMode() {
-        Comparateur numericComparateur = new Comparateur(
-                new int[] { 0 },
-                new Comparateur.Type[] { Comparateur.Type.NUM });
-
         String[] first = { "2" };
         String[] second = { "10a" };
 
-        assertTrue(numericComparateur.compare(first, second) < 0);
+        assertTrue(numericComparator.compare(first, second) < 0);
     }
 
     @Test
     @DisplayName("Order text values after numeric values in NUM mode")
     void orderTextAfterNumericInNumericMode() {
-        Comparateur numericComparateur = new Comparateur(
-                new int[] { 0 },
-                new Comparateur.Type[] { Comparateur.Type.NUM });
-
         String[] first = { "10a" };
         String[] second = { "2" };
 
-        assertTrue(numericComparateur.compare(first, second) > 0);
+        assertTrue(numericComparator.compare(first, second) > 0);
     }
 
     @Test
@@ -157,7 +139,7 @@ class ComparatorOrderingTest {
         String[] first = { "2" };
         String[] second = { "10a" };
 
-        assertTrue(comparateur.compare(first, second) < 0);
+        assertTrue(autoComparator.compare(first, second) < 0);
     }
 
     @Test
@@ -166,7 +148,7 @@ class ComparatorOrderingTest {
         String[] first = { "10a" };
         String[] second = { "2" };
 
-        assertTrue(comparateur.compare(first, second) > 0);
+        assertTrue(autoComparator.compare(first, second) > 0);
     }
 
     // ----- Tests: Boundary Cases -----
@@ -177,7 +159,7 @@ class ComparatorOrderingTest {
         String[] first = { "3000000000" };
         String[] second = { "4000000000" };
 
-        assertTrue(comparateur.compare(first, second) < 0);
+        assertTrue(autoComparator.compare(first, second) < 0);
     }
 
     @Test
@@ -186,7 +168,7 @@ class ComparatorOrderingTest {
         String[] first = { "0" };
         String[] second = { "00" };
 
-        assertEquals(0, comparateur.compare(first, second));
+        assertEquals(0, autoComparator.compare(first, second));
     }
 
     @Test
@@ -195,7 +177,7 @@ class ComparatorOrderingTest {
         String[] first = { "9" };
         String[] second = { "10" };
 
-        assertTrue(comparateur.compare(first, second) < 0);
+        assertTrue(autoComparator.compare(first, second) < 0);
     }
 
     @Test
@@ -204,7 +186,7 @@ class ComparatorOrderingTest {
         String[] first = { "/2" };
         String[] second = { "10" };
 
-        assertTrue(comparateur.compare(first, second) > 0);
+        assertTrue(autoComparator.compare(first, second) > 0);
     }
 
     @Test
@@ -213,7 +195,7 @@ class ComparatorOrderingTest {
         String[] first = { "9:" };
         String[] second = { "10" };
 
-        assertTrue(comparateur.compare(first, second) > 0);
+        assertTrue(autoComparator.compare(first, second) > 0);
     }
 
     @Test
@@ -222,19 +204,21 @@ class ComparatorOrderingTest {
         String[] first = { "9223372036854775807" };
         String[] second = { "99" };
 
-        assertTrue(comparateur.compare(first, second) > 0);
+        assertTrue(autoComparator.compare(first, second) > 0);
     }
 
     @Test
     @DisplayName("Compare without selected columns")
     void compareWithoutSelectedColumns() {
-        Comparateur emptyComparateur = new Comparateur(new int[] {});
+        Comparateur emptyComparator = new Comparateur(new int[] {});
 
         String[] first = { "Paris" };
         String[] second = { "Clermont" };
 
-        assertEquals(0, emptyComparateur.compare(first, second));
+        assertEquals(0, emptyComparator.compare(first, second));
     }
+
+    // ----- Tests: Numeric Overflow -----
 
     @Test
     @DisplayName("Compare numeric values beyond long range")
@@ -242,7 +226,7 @@ class ComparatorOrderingTest {
         String[] first = { "9223372036854775808" };
         String[] second = { "9223372036854775809" };
 
-        assertTrue(comparateur.compare(first, second) < 0);
+        assertTrue(autoComparator.compare(first, second) < 0);
     }
 
     @Test
@@ -251,7 +235,7 @@ class ComparatorOrderingTest {
         String[] first = { "99999999999999999999" };
         String[] second = { "10" };
 
-        assertTrue(comparateur.compare(first, second) > 0);
+        assertTrue(autoComparator.compare(first, second) > 0);
     }
 
     @Test
@@ -260,7 +244,7 @@ class ComparatorOrderingTest {
         String[] first = { "09223372036854775808" };
         String[] second = { "9223372036854775808" };
 
-        assertEquals(0, comparateur.compare(first, second));
+        assertEquals(0, autoComparator.compare(first, second));
     }
 
     // ----- Tests: Comparator Contract -----
@@ -272,24 +256,20 @@ class ComparatorOrderingTest {
         String[] second = { "10" };
         String[] third = { "1a" };
 
-        assertTrue(comparateur.compare(first, second) < 0);
-        assertTrue(comparateur.compare(second, third) < 0);
-        assertTrue(comparateur.compare(first, third) < 0);
+        assertTrue(autoComparator.compare(first, second) < 0);
+        assertTrue(autoComparator.compare(second, third) < 0);
+        assertTrue(autoComparator.compare(first, third) < 0);
     }
 
     @Test
     @DisplayName("Preserve transitivity in NUM mode")
     void preserveTransitivityInNumericMode() {
-        Comparateur numericComparateur = new Comparateur(
-                new int[] { 0 },
-                new Comparateur.Type[] { Comparateur.Type.NUM });
-
         String[] first = { "2" };
         String[] second = { "10" };
         String[] third = { "1a" };
 
-        assertTrue(numericComparateur.compare(first, second) < 0);
-        assertTrue(numericComparateur.compare(second, third) < 0);
-        assertTrue(numericComparateur.compare(first, third) < 0);
+        assertTrue(numericComparator.compare(first, second) < 0);
+        assertTrue(numericComparator.compare(second, third) < 0);
+        assertTrue(numericComparator.compare(first, third) < 0);
     }
 }

@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @DisplayName("External Sort Behavior")
 class SortingBehaviorTest extends ExternalSortTestSupport {
 
-    // -------------- Tests: Sorting Behavior -----------------
+    // ----- Tests: Sorting Behavior -----
 
     @Test
     @DisplayName("Sort by numeric column")
@@ -34,7 +34,7 @@ class SortingBehaviorTest extends ExternalSortTestSupport {
                 "1;Paris;200");
 
         assertEquals(expected, sortCsv(
-                file, new String[] { "Population" }, "NUM"));
+                file, new String[] { POPULATION_COLUMN }, NUMERIC_MODE));
     }
 
     @Test
@@ -53,7 +53,7 @@ class SortingBehaviorTest extends ExternalSortTestSupport {
                 "1;Paris;200");
 
         assertEquals(expected, sortCsv(
-                file, new String[] { "City" }, "TXT"));
+                file, new String[] { CITY_COLUMN }, TEXT_MODE));
     }
 
     @Test
@@ -75,11 +75,11 @@ class SortingBehaviorTest extends ExternalSortTestSupport {
 
         assertEquals(expected, sortCsv(
                 file,
-                new String[] { "City", "Population" },
-                "TXT;NUM"));
+                new String[] { CITY_COLUMN, POPULATION_COLUMN },
+                TEXT_NUMERIC_MODES));
     }
 
-    // -------------- Tests: Row Preservation -----------------
+    // ----- Tests: Row Preservation -----
 
     @Test
     @DisplayName("Preserve duplicate rows")
@@ -97,7 +97,7 @@ class SortingBehaviorTest extends ExternalSortTestSupport {
                 "1;Paris");
 
         assertEquals(expected, sortCsv(
-                file, new String[] { "City" }, "TXT"));
+                file, new String[] { CITY_COLUMN }, TEXT_MODE));
     }
 
     @Test
@@ -116,7 +116,7 @@ class SortingBehaviorTest extends ExternalSortTestSupport {
                 "3;Paris");
 
         assertEquals(expected, sortCsv(
-                file, new String[] { "City" }, "TXT"));
+                file, new String[] { CITY_COLUMN }, TEXT_MODE));
     }
 
     @Test
@@ -133,10 +133,10 @@ class SortingBehaviorTest extends ExternalSortTestSupport {
                 "2;Paris;");
 
         assertEquals(expected, sortCsv(
-                file, new String[] { "Id" }, "NUM"));
+                file, new String[] { ID_COLUMN }, NUMERIC_MODE));
     }
 
-    // -------------- Tests: File Handling -----------------
+    // ----- Tests: File Handling -----
 
     @Test
     @DisplayName("Produce no output for a header-only file")
@@ -144,7 +144,7 @@ class SortingBehaviorTest extends ExternalSortTestSupport {
         Path file = createCsv("Id;City\n");
 
         List<String> result = sortCsv(
-                file, new String[] { "Id" }, "NUM");
+                file, new String[] { ID_COLUMN }, NUMERIC_MODE);
 
         assertNull(result);
     }
@@ -158,7 +158,7 @@ class SortingBehaviorTest extends ExternalSortTestSupport {
 
         Path file = createCsv(content);
 
-        sortCsv(file, new String[] { "Id" }, "NUM");
+        sortCsv(file, new String[] { ID_COLUMN }, NUMERIC_MODE);
 
         assertEquals(content, Files.readString(file));
     }
@@ -172,15 +172,15 @@ class SortingBehaviorTest extends ExternalSortTestSupport {
                         "1\n");
 
         List<String> result = readOutputAfter(() -> {
-            Path output = Path.of("output", "sorted.csv");
+            Path output = OUTPUT_FILE;
 
             Files.createDirectories(output.getParent());
             Files.writeString(output, "old content");
 
             ExternalSort sorter = new ExternalSort(
                     file.toString(),
-                    new String[] { "Id" },
-                    "NUM");
+                    new String[] { ID_COLUMN },
+                    NUMERIC_MODE);
 
             sorter.sort();
         });

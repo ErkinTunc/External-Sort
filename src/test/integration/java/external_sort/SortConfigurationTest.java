@@ -1,5 +1,6 @@
 package external_sort;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -14,16 +15,34 @@ import static org.junit.jupiter.api.Assertions.*;
 @DisplayName("External Sort Configuration")
 class SortConfigurationTest extends ExternalSortTestSupport {
 
-    // -------------- Tests: Constructor Initialization -----------------
+    // ----- Constants -----
+
+    private static final int EXPECTED_DEFAULT_CACHE_CAPACITY = 10;
+    private static final int EXPECTED_COLUMN_COUNT = 3;
+    private static final int SORTER_INSTANCE_COUNT = 5;
+
+    private static final String UNKNOWN_COLUMN = "Country";
+    private static final String INVALID_COMPARISON_MODE = "INVALID";
+
+    // ----- Fields -----
+
+    private Path standardCsv;
+
+    // ----- Setup -----
+
+    @BeforeEach
+    void setUp() throws IOException {
+        standardCsv = createCsv("Id;City;Population\n1;Paris;200\n");
+    }
+
+    // ----- Tests: Constructor Initialization -----
 
     @Test
     @DisplayName("Initialize header from CSV file")
     void initializeHeaderFromCsvFile() throws IOException {
-        Path file = createCsv("Id;City;Population\n1;Paris;200\n");
-
         ExternalSort sorter = new ExternalSort(
-                file.toString(),
-                new String[] { "City" });
+                standardCsv.toString(),
+                new String[] { CITY_COLUMN });
 
         String[] expected = { "Id", "City", "Population" };
 
@@ -33,38 +52,32 @@ class SortConfigurationTest extends ExternalSortTestSupport {
     @Test
     @DisplayName("Preserve input file path")
     void preserveInputFilePath() throws IOException {
-        Path file = createCsv("Id;City;Population\n1;Paris;200\n");
-
         ExternalSort sorter = new ExternalSort(
-                file.toString(),
-                new String[] { "City" });
+                standardCsv.toString(),
+                new String[] { CITY_COLUMN });
 
-        assertEquals(file.toString(), sorter.getPath());
+        assertEquals(standardCsv.toString(), sorter.getPath());
     }
 
     @Test
     @DisplayName("Initialize cache with correct dimensions")
     void initializeCacheWithCorrectDimensions() throws IOException {
-        Path file = createCsv("Id;City;Population\n1;Paris;200\n");
-
         ExternalSort sorter = new ExternalSort(
-                file.toString(),
-                new String[] { "City" });
+                standardCsv.toString(),
+                new String[] { CITY_COLUMN });
 
-        assertEquals(10, sorter.getCacheCapacity());
-        assertEquals(3, sorter.getCacheColumnCount());
+        assertEquals(EXPECTED_DEFAULT_CACHE_CAPACITY, sorter.getCacheCapacity());
+        assertEquals(EXPECTED_COLUMN_COUNT, sorter.getCacheColumnCount());
     }
 
-    // -------------- Tests: Column Resolution -----------------
+    // ----- Tests: Column Resolution -----
 
     @Test
     @DisplayName("Resolve column indices in requested order")
     void resolveColumnIndicesInRequestedOrder() throws IOException {
-        Path file = createCsv("Id;City;Population\n1;Paris;200\n");
-
         ExternalSort sorter = new ExternalSort(
-                file.toString(),
-                new String[] { "Population", "City" });
+                standardCsv.toString(),
+                new String[] { POPULATION_COLUMN, CITY_COLUMN });
 
         int[] expected = { 2, 1 };
 
@@ -74,32 +87,26 @@ class SortConfigurationTest extends ExternalSortTestSupport {
     @Test
     @DisplayName("Reject unknown primary column")
     void rejectUnknownColumn() throws IOException {
-        Path file = createCsv("Id;City;Population\n1;Paris;200\n");
-
         assertThrowsExactly(RuntimeException.class,
-                () -> new ExternalSort(file.toString(), new String[] { "Country" }));
+                () -> new ExternalSort(standardCsv.toString(), new String[] { UNKNOWN_COLUMN }));
     }
 
     @Test
     @DisplayName("Reject unknown secondary column")
     void rejectUnknownSecondaryColumn() throws IOException {
-        Path file = createCsv("Id;City;Population\n1;Paris;200\n");
-
         assertThrowsExactly(RuntimeException.class, () -> new ExternalSort(
-                file.toString(),
-                new String[] { "City", "Country" }));
+                standardCsv.toString(),
+                new String[] { CITY_COLUMN, UNKNOWN_COLUMN }));
     }
 
-    // -------------- Tests: Comparison Mode Configuration -----------------
+    // ----- Tests: Comparison Mode Configuration -----
 
     @Test
     @DisplayName("Use AUTO mode by default")
     void useAutoModeByDefault() throws IOException {
-        Path file = createCsv("Id;City;Population\n1;Paris;200\n");
-
         ExternalSort sorter = new ExternalSort(
-                file.toString(),
-                new String[] { "City", "Population" });
+                standardCsv.toString(),
+                new String[] { CITY_COLUMN, POPULATION_COLUMN });
 
         Comparateur.Type[] expected = {
                 Comparateur.Type.AUTO,
@@ -112,12 +119,10 @@ class SortConfigurationTest extends ExternalSortTestSupport {
     @Test
     @DisplayName("Initialize explicit comparison modes")
     void initializeExplicitComparisonModes() throws IOException {
-        Path file = createCsv("Id;City;Population\n1;Paris;200\n");
-
         ExternalSort sorter = new ExternalSort(
-                file.toString(),
-                new String[] { "City", "Population" },
-                "TXT;NUM");
+                standardCsv.toString(),
+                new String[] { CITY_COLUMN, POPULATION_COLUMN },
+                TEXT_NUMERIC_MODES);
 
         Comparateur.Type[] expected = {
                 Comparateur.Type.TXT,
@@ -130,11 +135,9 @@ class SortConfigurationTest extends ExternalSortTestSupport {
     @Test
     @DisplayName("Normalize comparison mode names")
     void normalizeComparisonModeNames() throws IOException {
-        Path file = createCsv("Id;City;Population\n1;Paris;200\n");
-
         ExternalSort sorter = new ExternalSort(
-                file.toString(),
-                new String[] { "City", "Population" },
+                standardCsv.toString(),
+                new String[] { CITY_COLUMN, POPULATION_COLUMN },
                 " txt ; num ");
 
         Comparateur.Type[] expected = {
@@ -148,11 +151,9 @@ class SortConfigurationTest extends ExternalSortTestSupport {
     @Test
     @DisplayName("Use AUTO mode for blank configuration")
     void useAutoModeForBlankConfiguration() throws IOException {
-        Path file = createCsv("Id;City;Population\n1;Paris;200\n");
-
         ExternalSort sorter = new ExternalSort(
-                file.toString(),
-                new String[] { "City" },
+                standardCsv.toString(),
+                new String[] { CITY_COLUMN },
                 "   ");
 
         Comparateur.Type[] expected = {
@@ -169,8 +170,8 @@ class SortConfigurationTest extends ExternalSortTestSupport {
 
         ExternalSort sorter = new ExternalSort(
                 file.toString(),
-                new String[] { "City" },
-                "AUTO");
+                new String[] { CITY_COLUMN },
+                AUTO_MODE);
 
         assertEquals(
                 Comparateur.Type.AUTO,
@@ -184,7 +185,7 @@ class SortConfigurationTest extends ExternalSortTestSupport {
 
         ExternalSort sorter = new ExternalSort(
                 file.toString(),
-                new String[] { "City", "Population" },
+                new String[] { CITY_COLUMN, POPULATION_COLUMN },
                 "TXT; ;NUM");
 
         Comparateur.Type[] expected = {
@@ -195,50 +196,44 @@ class SortConfigurationTest extends ExternalSortTestSupport {
         assertArrayEquals(expected, sorter.getComparator().getComparisonTypes());
     }
 
-    // -------------- Tests: Comparison Mode Validation -----------------
+    // ----- Tests: Comparison Mode Validation -----
 
     @Test
     @DisplayName("Reject fewer comparison types than columns")
     void rejectFewerTypesThanColumns() throws IOException {
-        Path file = createCsv("Id;City;Population\n1;Paris;200\n");
-
         assertThrows(IllegalArgumentException.class, () -> new ExternalSort(
-                file.toString(),
-                new String[] { "City", "Population" },
-                "TXT"));
+                standardCsv.toString(),
+                new String[] { CITY_COLUMN, POPULATION_COLUMN },
+                TEXT_MODE));
     }
 
     @Test
     @DisplayName("Reject more comparison types than columns")
     void rejectMoreTypesThanColumns() throws IOException {
-        Path file = createCsv("Id;City;Population\n1;Paris;200\n");
-
         assertThrows(IllegalArgumentException.class, () -> new ExternalSort(
-                file.toString(),
-                new String[] { "City" },
-                "TXT;NUM"));
+                standardCsv.toString(),
+                new String[] { CITY_COLUMN },
+                TEXT_NUMERIC_MODES));
     }
 
     @Test
     @DisplayName("Reject unknown comparison type")
     void rejectUnknownComparisonType() throws IOException {
-        Path file = createCsv("Id;City;Population\n1;Paris;200\n");
-
         assertThrows(IllegalArgumentException.class, () -> new ExternalSort(
-                file.toString(),
-                new String[] { "City" },
-                "INVALID"));
+                standardCsv.toString(),
+                new String[] { CITY_COLUMN },
+                INVALID_COMPARISON_MODE));
     }
 
-    // -------------- Tests: CSV File Validation -----------------
+    // ----- Tests: CSV File Validation -----
 
     @Test
     @DisplayName("Reject missing CSV file")
     void rejectMissingCsvFile() {
-        Path file = tempDir.resolve("missing.csv");
+        Path file = tempDir.resolve(MISSING_FILE_NAME);
 
         assertThrows(FileNotFoundException.class,
-                () -> new ExternalSort(file.toString(), new String[] { "City" }));
+                () -> new ExternalSort(file.toString(), new String[] { CITY_COLUMN }));
     }
 
     @Test
@@ -246,7 +241,7 @@ class SortConfigurationTest extends ExternalSortTestSupport {
     void rejectEmptyCsvFile() throws IOException {
         Path file = createCsv("");
 
-        assertThrows(IOException.class, () -> new ExternalSort(file.toString(), new String[] { "City" }));
+        assertThrows(IOException.class, () -> new ExternalSort(file.toString(), new String[] { CITY_COLUMN }));
     }
 
     @Test
@@ -256,7 +251,7 @@ class SortConfigurationTest extends ExternalSortTestSupport {
 
         ExternalSort sorter = new ExternalSort(
                 file.toString(),
-                new String[] { "City" });
+                new String[] { CITY_COLUMN });
 
         assertArrayEquals(
                 new String[] { "Id", "City", "Population" },
@@ -272,7 +267,7 @@ class SortConfigurationTest extends ExternalSortTestSupport {
 
         ExternalSort sorter = new ExternalSort(
                 file.toString(),
-                new String[] { "City" });
+                new String[] { CITY_COLUMN });
 
         String[] header = sorter.getHeader();
         header[0] = "Invalid";
@@ -291,10 +286,10 @@ class SortConfigurationTest extends ExternalSortTestSupport {
 
         Set<Path> runDirectories = new HashSet<>();
 
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < SORTER_INSTANCE_COUNT; i++) {
             ExternalSort sorter = new ExternalSort(
                     file.toString(),
-                    new String[] { "City" });
+                    new String[] { CITY_COLUMN });
 
             assertTrue(runDirectories.add(sorter.getRunDir()));
         }
