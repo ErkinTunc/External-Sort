@@ -560,44 +560,4 @@ public class ExternalSort {
         return Arrays.toString(this.cache);
     }
 
-    // ----- Comparator Demonstration -----
-
-    /**
-     * Demonstrates comparison by COM, then by REG and COM, using sample rows.
-     */
-    public static void testComparator() {
-        String[] header = "CODREG;REG;CODDEP;CODARR;CODCAN;CODCOM;COM;PMUN;PCAP;PTOT".split(";");
-
-        String[] tuple1 = "84;Auvergne-Rhône-Alpes;01;1;04;009;Andert-et-Condon;326;9;335".split(";");
-        String[] tuple2 = "84;Auvergne-Rhône-Alpes;01;1;10;010;Anglefort;1105;17;1122".split(";");
-
-        // Compare by COM.
-        int comColumnIndex = -1;
-        for (int i = 0; i < header.length; i++) {
-            if (header[i].equals("COM")) {
-                comColumnIndex = i;
-                break;
-            }
-        }
-        Comparateur comparator1 = new Comparateur(new int[] { comColumnIndex });
-        int result1 = comparator1.compare(tuple1, tuple2);
-        System.out.println(
-                "Comparaison avec COM : " + tuple1[comColumnIndex]
-                        + (result1 < 0 ? " < " : result1 > 0 ? " > " : " == ") + tuple2[comColumnIndex]);
-
-        // Compare by REG, then COM.
-        int regColumnIndex = -1;
-        for (int i = 0; i < header.length; i++) {
-            if (header[i].equals("REG")) {
-                regColumnIndex = i;
-                break;
-            }
-        }
-        Comparateur comparator2 = new Comparateur(new int[] { regColumnIndex, comColumnIndex });
-        int result2 = comparator2.compare(tuple1, tuple2);
-        System.out.println("Comparaison avec REG, COM : "
-                + tuple1[regColumnIndex] + " / " + tuple1[comColumnIndex]
-                + (result2 < 0 ? " < " : result2 > 0 ? " > " : " == ")
-                + tuple2[regColumnIndex] + " / " + tuple2[comColumnIndex]);
-    }
 }
