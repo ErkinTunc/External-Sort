@@ -1,5 +1,6 @@
 package external_sort;
 
+import java.math.BigInteger;
 import java.util.Arrays;
 import java.util.Comparator;
 
@@ -123,10 +124,10 @@ class Comparateur implements Comparator<String[]> {
     }
 
     private static int compareNumeric(String value1, String value2) {
-        long number1 = Long.parseLong(value1);
-        long number2 = Long.parseLong(value2);
+        BigInteger number1 = new BigInteger(value1);
+        BigInteger number2 = new BigInteger(value2);
 
-        return Long.compare(number1, number2);
+        return number1.compareTo(number2);
     }
 
     /**
