@@ -1,5 +1,7 @@
 package external_sort;
 
+import console.Terminal;
+
 import java.io.*;
 import java.util.*;
 
@@ -25,8 +27,7 @@ public class ExternalSort {
 
     // --------------- Constants ---------------
 
-    // At least three cache slots are needed to merge two inputs and hold one output
-    // tuple.
+    // At least three cache slots are needed to merge two inputs and hold one output tuple.
     private static final int DEFAULT_CACHE_CAPACITY = 10;
     private static final int MIN_CACHE_CAPACITY = 3;
 
@@ -77,9 +78,9 @@ public class ExternalSort {
      * @param cacheCapacity maximum number of rows in the cache
      * @throws IllegalArgumentException if the capacity is below 3 or the
      *                                  comparison mode configuration is invalid
-     * @throws IOException              if the input cannot be read or is empty
-     * @throws RuntimeException         if a requested column is unknown or the
-     *                                  run directory cannot be created
+     * @throws IOException if the input cannot be read or is empty
+     * @throws RuntimeException if a requested column is unknown or the
+     *                          run directory cannot be created
      */
     public ExternalSort(String path, String[] columns,
             String typesCsv, int cacheCapacity) throws IOException {
@@ -117,7 +118,7 @@ public class ExternalSort {
             String headerLine = headerReader.readLine();
 
             if (headerLine == null) {
-                throw new IOException("Fichier CSV vide: " + path);
+                throw new IOException("Empty CSV file: " + path);
             }
 
             return headerLine.split(CSV_SEPARATOR, KEEP_TRAILING_EMPTY_FIELDS);
@@ -146,7 +147,7 @@ public class ExternalSort {
             }
 
             if (columnIndices[i] == NOT_FOUND)
-                throw new RuntimeException("Colonne inconnue dans l'entête: " + columns[i]);
+                throw new RuntimeException("Unknown column in CSV header: " + columns[i]);
         }
 
         return columnIndices;
@@ -180,7 +181,7 @@ public class ExternalSort {
 
         if (requestedTypes.length != columns.length) {
             throw new IllegalArgumentException(
-                    "Le nombre de types doit égaler le nombre de colonnes. Ex: \"TXT;NUM\"");
+                    "The number of comparison modes must match the number of columns. Example: \"TXT;NUM\"");
         }
 
         Comparateur.Type[] comparisonTypes = new Comparateur.Type[requestedTypes.length];
@@ -193,7 +194,7 @@ public class ExternalSort {
                 case "TXT" -> Comparateur.Type.TXT;
                 case "AUTO" -> Comparateur.Type.AUTO;
                 default -> throw new IllegalArgumentException(
-                        "Type inconnu: " + requestedTypes[i] + " (attendu NUM/TXT/AUTO)");
+                        "Unknown comparison mode: " + requestedTypes[i] + " (expected NUM/TXT/AUTO)");
             };
         }
 
@@ -229,26 +230,30 @@ public class ExternalSort {
     // --------------- Sorting Logic ---------------
 
     /**
-     * Sorts the input in bounded-size fragments and writes
-     * {@code output/sorted.csv}.
+     * Sorts the input in bounded-size fragments and writes {@code output/sorted.csv}.
      * Replaces an existing output file when data rows are present.
      * A header-only input leaves the output untouched.
      * The input and output must refer to different files to preserve the input.
      *
-     * @throws IOException      if reading, merging or writing fails
+     * @throws IOException if reading, merging or writing fails
      * @throws RuntimeException if the output directory cannot be created
      */
     public void sort() throws IOException {
         int totalTuples = createInitialFragments();
         int fragmentCount = (totalTuples + cacheCapacity - 1) / cacheCapacity;
 
-        System.out.println("[Tri externe] Niveau 0 généré.");
-        System.out.println(" - N-uplets lus   : " + totalTuples);
-        System.out.println(" - Taille M       : " + cacheCapacity);
-        System.out.println(" - #fragments     : " + fragmentCount);
+        Terminal.info("[1/3] Run generation");
+        System.out.printf(Locale.ROOT, "Records processed : %,d%n", totalTuples);
+        System.out.println("Cache capacity    : " + cacheCapacity + " rows");
+        System.out.printf(Locale.ROOT, "Initial fragments : %,d%n", fragmentCount);
 
-        if (fragmentCount == 0)
+        if (fragmentCount == 0) {
+            Terminal.warning("No data rows found. Existing output left unchanged.");
             return;
+        }
+
+        System.out.println();
+        Terminal.info("[2/3] Multi-way merge");
 
         int finalLevel = mergeAllFragments(fragmentCount);
 
@@ -280,8 +285,8 @@ public class ExternalSort {
                 producedFragmentCount++;
             }
 
-            System.out.println(
-                    "[Fusion] Niveau " + (level + 1) + " : " + producedFragmentCount + " fragment(s) créé(s).");
+            System.out.printf(Locale.ROOT, "Pass %d: %,d -> %,d fragments%n",
+                    level + 1, currentFragmentCount, producedFragmentCount);
 
             deleteLevelFragments(level, currentFragmentCount);
 
@@ -297,13 +302,11 @@ public class ExternalSort {
      * any existing output file. The original fragment remains on disk.
      *
      * @param level level containing the final sorted fragment
-     * @throws IOException      if copying fails
+     * @throws IOException if copying fails
      * @throws RuntimeException if the output directory cannot be created
      */
     private void writeFinalOutput(int level) throws IOException {
         Path finalFragment = getFragmentPath(level, 0);
-
-        System.out.println("[Terminé] Fichier trié : " + finalFragment);
 
         ensureOutputDir();
 
@@ -311,7 +314,11 @@ public class ExternalSort {
 
         Files.copy(finalFragment, finalOutput, StandardCopyOption.REPLACE_EXISTING);
 
-        System.out.println("[Sortie] Fichier final : " + finalOutput);
+        System.out.println();
+        Terminal.success("[3/3] Sorting completed");
+        System.out.println("Merge passes      : " + level);
+        System.out.println("Final fragment    : " + finalFragment);
+        System.out.println("Output file       : " + finalOutput);
     }
 
     // --------------- Initial Fragment Creation ---------------
@@ -379,7 +386,7 @@ public class ExternalSort {
     private void saveCache(Path path, String[] header, int size) throws IOException {
 
         if (size < 0 || size > cacheCapacity) {
-            throw new IllegalArgumentException("taille doit etre dans l'intervalle [0, M]");
+            throw new IllegalArgumentException("Cache size must be between 0 and M");
         }
 
         try (FileWriter writer = new FileWriter(path.toFile(), StandardCharsets.UTF_8)) {
@@ -416,7 +423,7 @@ public class ExternalSort {
             return;
 
         if (fragmentCount > cacheCapacity - 1)
-            throw new IllegalArgumentException("nombre doit être ≤ M-1");
+            throw new IllegalArgumentException("Fragment count must not exceed M-1");
 
         BufferedReader[] readers = new BufferedReader[fragmentCount];
 
@@ -443,8 +450,8 @@ public class ExternalSort {
      * in the supplied array. The caller must close all successfully opened
      * readers, including when a later fragment fails to open.
      *
-     * @param readers    array to populate with input readers
-     * @param level      input fragment level
+     * @param readers array to populate with input readers
+     * @param level input fragment level
      * @param startIndex index of the first input fragment
      * @throws IOException if a fragment cannot be opened
      */
@@ -605,7 +612,7 @@ public class ExternalSort {
 
         } catch (IOException e) {
             throw new RuntimeException(
-                    "Impossible de créer le dossier run: "
+                    "Unable to create run directory: "
                             + FRAGMENTS_DIRECTORY,
                     e);
         }
@@ -615,7 +622,7 @@ public class ExternalSort {
         try {
             Files.createDirectories(outputDir);
         } catch (IOException e) {
-            throw new RuntimeException("Impossible de créer le dossier output/", e);
+            throw new RuntimeException("Unable to create output directory", e);
         }
     }
 
@@ -649,7 +656,7 @@ public class ExternalSort {
                 }
             }
             if (!deleted && temporaryFragment.exists()) {
-                System.out.println("[WARN] Non supprimé: " + temporaryFragment.getAbsolutePath()
+                Terminal.warning("[WARN] Unable to delete fragment: " + temporaryFragment.getAbsolutePath()
                         + " (exists=" + temporaryFragment.exists()
                         + ", canWrite=" + temporaryFragment.canWrite() + ")");
             }
