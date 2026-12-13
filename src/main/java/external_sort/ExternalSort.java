@@ -83,35 +83,58 @@ public class ExternalSort {
      */
     public ExternalSort(String path, String[] columns, String typesCsv) throws IOException {
         this.path = path;
-
-        try (BufferedReader headerReader = new BufferedReader(
-                new InputStreamReader(new FileInputStream(path), StandardCharsets.UTF_8))) {
-            String headerLine = headerReader.readLine();
-            if (headerLine == null) {
-                throw new IOException("Fichier CSV vide: " + path);
-            }
-            this.header = headerLine.split(";", -1);
-        }
+        this.header = readHeader(path);
 
         this.runDir = createRunDir();
         this.outputDir = Paths.get("output");
 
-        // Résoudre indices
+        int[] columnIndices = resolveColumnIndices(columns);
+        Comparateur.Type[] comparisonTypes = resolveComparisonTypes(columns, typesCsv);
+
+        this.comparator = new Comparateur(columnIndices, comparisonTypes);
+        this.cache = new String[M][header.length];
+    }
+
+    // -------------- Constructor Helpers -----------------
+
+    private static String[] readHeader(String path) throws IOException {
+        try (BufferedReader headerReader = new BufferedReader(
+                new InputStreamReader(new FileInputStream(path), StandardCharsets.UTF_8))) {
+            String headerLine = headerReader.readLine();
+
+            if (headerLine == null) {
+                throw new IOException("Fichier CSV vide: " + path);
+            }
+
+            return headerLine.split(";", -1);
+        }
+    }
+
+    private int[] resolveColumnIndices(String[] columns) {
         int[] columnIndices = new int[columns.length];
+
         for (int i = 0; i < columns.length; i++) {
             columnIndices[i] = -1;
+
             for (int j = 0; j < header.length; j++) {
                 if (header[j].equals(columns[i])) {
                     columnIndices[i] = j;
                     break;
                 }
             }
+
             if (columnIndices[i] == -1)
                 throw new RuntimeException("Colonne inconnue dans l'entête: " + columns[i]);
         }
 
-        // Types: si null/vides => AUTO, sinon parse "NUM;TXT;..."
+        return columnIndices;
+    }
+
+    private static Comparateur.Type[] resolveComparisonTypes(
+            String[] columns, String typesCsv) {
+
         Comparateur.Type[] comparisonTypes;
+
         if (typesCsv == null || typesCsv.trim().isEmpty()) {
             comparisonTypes = new Comparateur.Type[columns.length];
             Arrays.fill(comparisonTypes, Comparateur.Type.AUTO);
@@ -120,13 +143,17 @@ public class ExternalSort {
                     .map(String::trim)
                     .filter(value -> !value.isEmpty())
                     .toArray(String[]::new);
+
             if (requestedTypes.length != columns.length) {
                 throw new IllegalArgumentException(
                         "Le nombre de types doit égaler le nombre de colonnes. Ex: \"TXT;NUM\"");
             }
+
             comparisonTypes = new Comparateur.Type[requestedTypes.length];
+
             for (int i = 0; i < requestedTypes.length; i++) {
                 String normalizedType = requestedTypes[i].trim().toUpperCase();
+
                 if (normalizedType.equals("NUM"))
                     comparisonTypes[i] = Comparateur.Type.NUM;
                 else if (normalizedType.equals("TXT"))
@@ -139,8 +166,7 @@ public class ExternalSort {
             }
         }
 
-        this.comparator = new Comparateur(columnIndices, comparisonTypes);
-        this.cache = new String[M][header.length];
+        return comparisonTypes;
     }
 
     // -------------- Sorting Logic -----------------
