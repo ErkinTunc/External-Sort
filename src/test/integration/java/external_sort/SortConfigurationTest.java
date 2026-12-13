@@ -27,7 +27,7 @@ class SortConfigurationTest extends ExternalSortTestSupport {
     private static final String INVALID_COMPARISON_MODE = "INVALID";
 
     private static final int SMALL_CACHE_CAPACITY = 3;
-    
+
     // ----- Fields -----
 
     private Path standardCsv;
@@ -317,6 +317,28 @@ class SortConfigurationTest extends ExternalSortTestSupport {
         try (var fragments = Files.list(sorter.getRunDir())) {
             assertEquals(
                     List.of("fragment_0_0.csv"),
+                    fragments.map(Path::getFileName)
+                            .map(Path::toString)
+                            .toList());
+        }
+    }
+
+    @Test
+    @DisplayName("Delete intermediate fragments after sorting")
+    void deleteIntermediateFragmentsAfterSorting() throws IOException {
+        Path file = createCsv("Id\n7\n6\n5\n4\n3\n2\n1\n");
+
+        ExternalSort sorter = new ExternalSort(
+                file.toString(),
+                new String[] { ID_COLUMN },
+                NUMERIC_MODE,
+                SMALL_CACHE_CAPACITY);
+
+        readOutputAfter(sorter::sort);
+
+        try (var fragments = Files.list(sorter.getRunDir())) {
+            assertEquals(
+                    List.of("fragment_2_0.csv"),
                     fragments.map(Path::getFileName)
                             .map(Path::toString)
                             .toList());
