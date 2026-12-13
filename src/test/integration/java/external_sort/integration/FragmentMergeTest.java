@@ -15,12 +15,15 @@ import static org.junit.jupiter.api.Assertions.*;
 @DisplayName("Fragment Merging")
 class FragmentMergeTest extends ExternalSortTestSupport {
 
-    // ----- Constants -----
+    // --------------- Constants ---------------
 
     private static final int SMALL_CACHE_CAPACITY = 3;
     private static final int CLEANUP_TEST_CACHE_CAPACITY = 4;
 
-    // ----- Tests: Fragment Generation -----
+    private static final String EMPTY_CACHE_REPRESENTATION =
+            "[null, null, null, null]";
+
+    // --------------- Tests: Fragment Generation ---------------
 
     @Test
     @DisplayName("Sort file smaller than cache")
@@ -35,8 +38,7 @@ class FragmentMergeTest extends ExternalSortTestSupport {
                 "1",
                 "2");
 
-        assertEquals(expected, sortCsv(
-                file, new String[] { ID_COLUMN }, NUMERIC_MODE, SMALL_CACHE_CAPACITY));
+        assertEquals(expected, sortById(file));
     }
 
     @Test
@@ -54,8 +56,7 @@ class FragmentMergeTest extends ExternalSortTestSupport {
                 "2",
                 "3");
 
-        assertEquals(expected, sortCsv(
-                file, new String[] { ID_COLUMN }, NUMERIC_MODE, SMALL_CACHE_CAPACITY));
+        assertEquals(expected, sortById(file));
     }
 
     @Test
@@ -75,11 +76,10 @@ class FragmentMergeTest extends ExternalSortTestSupport {
                 "3",
                 "4");
 
-        assertEquals(expected, sortCsv(
-                file, new String[] { ID_COLUMN }, NUMERIC_MODE, SMALL_CACHE_CAPACITY));
+        assertEquals(expected, sortById(file));
     }
 
-    // ----- Tests: Merge Behavior -----
+    // --------------- Tests: Merge Behavior ---------------
 
     @Test
     @DisplayName("Merge two full fragments")
@@ -102,8 +102,7 @@ class FragmentMergeTest extends ExternalSortTestSupport {
                 "5",
                 "6");
 
-        assertEquals(expected, sortCsv(
-                file, new String[] { ID_COLUMN }, NUMERIC_MODE, SMALL_CACHE_CAPACITY));
+        assertEquals(expected, sortById(file));
     }
 
     @Test
@@ -129,9 +128,10 @@ class FragmentMergeTest extends ExternalSortTestSupport {
                 "6",
                 "7");
 
-        assertEquals(expected, sortCsv(
-                file, new String[] { ID_COLUMN }, NUMERIC_MODE, SMALL_CACHE_CAPACITY));
+        assertEquals(expected, sortById(file));
     }
+
+    // --------------- Tests: Row Preservation ---------------
 
     @Test
     @DisplayName("Preserve duplicate values across fragments")
@@ -154,8 +154,7 @@ class FragmentMergeTest extends ExternalSortTestSupport {
                 "3",
                 "3");
 
-        assertEquals(expected, sortCsv(
-                file, new String[] { ID_COLUMN }, NUMERIC_MODE, SMALL_CACHE_CAPACITY));
+        assertEquals(expected, sortById(file));
     }
 
     @Test
@@ -182,10 +181,13 @@ class FragmentMergeTest extends ExternalSortTestSupport {
                 "6;Paris");
 
         assertEquals(expected, sortCsv(
-                file, new String[] { CITY_COLUMN }, TEXT_MODE, SMALL_CACHE_CAPACITY));
+                file,
+                new String[] { CITY_COLUMN },
+                TEXT_MODE,
+                SMALL_CACHE_CAPACITY));
     }
 
-    // ----- Tests: Cache Cleanup -----
+    // --------------- Tests: Cache Cleanup ---------------
 
     @Test
     @DisplayName("Clear all cache slots after merging")
@@ -201,7 +203,17 @@ class FragmentMergeTest extends ExternalSortTestSupport {
         readOutputAfter(sorter::sort);
 
         assertEquals(
-                "[null, null, null, null]",
+                EMPTY_CACHE_REPRESENTATION,
                 sorter.toString());
+    }
+
+    // --------------- Helpers ---------------
+
+    private List<String> sortById(Path file) throws IOException {
+        return sortCsv(
+                file,
+                new String[] { ID_COLUMN },
+                NUMERIC_MODE,
+                SMALL_CACHE_CAPACITY);
     }
 }

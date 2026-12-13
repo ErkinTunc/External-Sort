@@ -7,16 +7,26 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 @DisplayName("External Sort Behavior")
 class SortingBehaviorTest extends ExternalSortTestSupport {
 
-    // ----- Tests: Sorting Behavior -----
+    // --------------- Constants ---------------
+
+    private static final String OLD_OUTPUT_CONTENT = "old content";
+
+    private static final String UNSORTED_ID_CSV = "Id\n" +
+            "2\n" +
+            "1\n";
+
+    // --------------- Tests: Sorting Behavior ---------------
 
     @Test
     @DisplayName("Sort by numeric column")
@@ -34,7 +44,9 @@ class SortingBehaviorTest extends ExternalSortTestSupport {
                 "1;Paris;200");
 
         assertEquals(expected, sortCsv(
-                file, new String[] { POPULATION_COLUMN }, NUMERIC_MODE));
+                file,
+                new String[] { POPULATION_COLUMN },
+                NUMERIC_MODE));
     }
 
     @Test
@@ -52,8 +64,7 @@ class SortingBehaviorTest extends ExternalSortTestSupport {
                 "2;Nice;100",
                 "1;Paris;200");
 
-        assertEquals(expected, sortCsv(
-                file, new String[] { CITY_COLUMN }, TEXT_MODE));
+        assertEquals(expected, sortByCity(file));
     }
 
     @Test
@@ -79,7 +90,7 @@ class SortingBehaviorTest extends ExternalSortTestSupport {
                 TEXT_NUMERIC_MODES));
     }
 
-    // ----- Tests: Row Preservation -----
+    // --------------- Tests: Row Preservation ---------------
 
     @Test
     @DisplayName("Preserve duplicate rows")
@@ -96,8 +107,7 @@ class SortingBehaviorTest extends ExternalSortTestSupport {
                 "1;Paris",
                 "1;Paris");
 
-        assertEquals(expected, sortCsv(
-                file, new String[] { CITY_COLUMN }, TEXT_MODE));
+        assertEquals(expected, sortByCity(file));
     }
 
     @Test
@@ -115,8 +125,7 @@ class SortingBehaviorTest extends ExternalSortTestSupport {
                 "2;Nice",
                 "3;Paris");
 
-        assertEquals(expected, sortCsv(
-                file, new String[] { CITY_COLUMN }, TEXT_MODE));
+        assertEquals(expected, sortByCity(file));
     }
 
     @Test
@@ -132,19 +141,17 @@ class SortingBehaviorTest extends ExternalSortTestSupport {
                 "1;;100",
                 "2;Paris;");
 
-        assertEquals(expected, sortCsv(
-                file, new String[] { ID_COLUMN }, NUMERIC_MODE));
+        assertEquals(expected, sortById(file));
     }
 
-    // ----- Tests: File Handling -----
+    // --------------- Tests: File Handling ---------------
 
     @Test
     @DisplayName("Produce no output for a header-only file")
     void produceNoOutputForHeaderOnlyFile() throws IOException {
         Path file = createCsv("Id;City\n");
 
-        List<String> result = sortCsv(
-                file, new String[] { ID_COLUMN }, NUMERIC_MODE);
+        List<String> result = sortById(file);
 
         assertNull(result);
     }
@@ -158,7 +165,7 @@ class SortingBehaviorTest extends ExternalSortTestSupport {
 
         Path file = createCsv(content);
 
-        sortCsv(file, new String[] { ID_COLUMN }, NUMERIC_MODE);
+        sortById(file);
 
         assertEquals(content, Files.readString(file));
     }
@@ -166,16 +173,13 @@ class SortingBehaviorTest extends ExternalSortTestSupport {
     @Test
     @DisplayName("Replace existing output file")
     void replaceExistingOutputFile() throws IOException {
-        Path file = createCsv(
-                "Id\n" +
-                        "2\n" +
-                        "1\n");
+        Path file = createCsv(UNSORTED_ID_CSV);
 
         List<String> result = readOutputAfter(() -> {
             Path output = OUTPUT_FILE;
 
             Files.createDirectories(output.getParent());
-            Files.writeString(output, "old content");
+            Files.writeString(output, OLD_OUTPUT_CONTENT);
 
             ExternalSort sorter = new ExternalSort(
                     file.toString(),
@@ -191,5 +195,58 @@ class SortingBehaviorTest extends ExternalSortTestSupport {
                 "2");
 
         assertEquals(expected, result);
+    }
+
+    @Test
+    @DisplayName("Create output directory when missing")
+    void createOutputDirectoryWhenMissing() throws IOException {
+        Path file = createCsv(UNSORTED_ID_CSV);
+
+        ExternalSort sorter = new ExternalSort(
+                file.toString(),
+                new String[] { ID_COLUMN },
+                NUMERIC_MODE);
+
+        Path outputDirectory = OUTPUT_FILE.getParent();
+
+        List<String> result = readOutputAfter(() -> {
+            try {
+                Files.deleteIfExists(outputDirectory);
+            } catch (DirectoryNotEmptyException e) {
+                assumeTrue(false, "Output directory contains unrelated files");
+            }
+
+            try {
+                sorter.sort();
+
+                assertTrue(Files.isDirectory(outputDirectory));
+                assertTrue(Files.exists(OUTPUT_FILE));
+            } finally {
+                Files.createDirectories(outputDirectory);
+            }
+        });
+
+        List<String> expected = List.of(
+                "Id",
+                "1",
+                "2");
+
+        assertEquals(expected, result);
+    }
+
+    // --------------- Helpers ---------------
+
+    private List<String> sortById(Path file) throws IOException {
+        return sortCsv(
+                file,
+                new String[] { ID_COLUMN },
+                NUMERIC_MODE);
+    }
+
+    private List<String> sortByCity(Path file) throws IOException {
+        return sortCsv(
+                file,
+                new String[] { CITY_COLUMN },
+                TEXT_MODE);
     }
 }

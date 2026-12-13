@@ -9,85 +9,100 @@ import static org.junit.jupiter.api.Assertions.*;
 @DisplayName("Comparator Column Priority")
 class ComparatorColumnPriorityTest {
 
-    // ----- Fields -----
+    // --------------- Constants ---------------
+
+    private static final int FIRST_COLUMN_INDEX = 0;
+    private static final int SECOND_COLUMN_INDEX = 1;
+
+    // --------------- Fields ---------------
 
     private Comparateur singleColumnComparator;
     private Comparateur multiColumnComparator;
 
-    // ----- Setup -----
+    // --------------- Setup ---------------
 
     @BeforeEach
     void setUp() {
-        singleColumnComparator = new Comparateur(new int[] { 0 });
-        multiColumnComparator = new Comparateur(new int[] { 0, 1 });
+        singleColumnComparator = new Comparateur(
+                new int[] { FIRST_COLUMN_INDEX });
+
+        multiColumnComparator = new Comparateur(
+                new int[] {
+                        FIRST_COLUMN_INDEX,
+                        SECOND_COLUMN_INDEX
+                });
     }
 
-    // ----- Tests: Column Priority -----
+    // --------------- Tests: Column Priority ---------------
 
     @Test
     @DisplayName("Prioritize first column")
     void prioritizeFirstColumn() {
-        String[] first = { "Clermont", "200" };
-        String[] second = { "Paris", "100" };
+        String[] firstTuple = { "Clermont", "200" };
+        String[] secondTuple = { "Paris", "100" };
 
-        assertTrue(multiColumnComparator.compare(first, second) < 0);
+        assertTrue(multiColumnComparator.compare(firstTuple, secondTuple) < 0);
     }
 
     @Test
     @DisplayName("Compare second column when first is equal")
     void compareSecondColumnWhenFirstIsEqual() {
-        String[] first = { "Paris", "100" };
-        String[] second = { "Paris", "200" };
+        String[] firstTuple = { "Paris", "100" };
+        String[] secondTuple = { "Paris", "200" };
 
-        assertTrue(multiColumnComparator.compare(first, second) < 0);
+        assertTrue(multiColumnComparator.compare(firstTuple, secondTuple) < 0);
     }
 
     @Test
     @DisplayName("Compare greater value in second column")
     void compareGreaterValueInSecondColumn() {
-        String[] first = { "Paris", "200" };
-        String[] second = { "Paris", "100" };
+        String[] firstTuple = { "Paris", "200" };
+        String[] secondTuple = { "Paris", "100" };
 
-        assertTrue(multiColumnComparator.compare(first, second) > 0);
+        assertTrue(multiColumnComparator.compare(firstTuple, secondTuple) > 0);
     }
 
     @Test
     @DisplayName("Compare equal rows")
     void compareEqualRows() {
-        String[] first = { "Paris", "100" };
-        String[] second = { "Paris", "100" };
+        String[] firstTuple = { "Paris", "100" };
+        String[] secondTuple = { "Paris", "100" };
 
-        assertEquals(0, multiColumnComparator.compare(first, second));
+        assertEquals(0, multiColumnComparator.compare(firstTuple, secondTuple));
     }
 
     @Test
     @DisplayName("Continue when first column is empty")
     void continueWhenFirstColumnIsEmpty() {
-        String[] first = { "", "100" };
-        String[] second = { "", "200" };
+        String[] firstTuple = { "", "100" };
+        String[] secondTuple = { "", "200" };
 
-        assertTrue(multiColumnComparator.compare(first, second) < 0);
+        assertTrue(multiColumnComparator.compare(firstTuple, secondTuple) < 0);
     }
 
-    // ----- Tests: Column Selection -----
+    // --------------- Tests: Column Selection ---------------
 
     @Test
     @DisplayName("Respect configured column order")
     void respectConfiguredColumnOrder() {
-        Comparateur reversedComparator = new Comparateur(new int[] { 1, 0 });
+        Comparateur reversedComparator = new Comparateur(
+                new int[] {
+                        SECOND_COLUMN_INDEX,
+                        FIRST_COLUMN_INDEX
+                });
 
-        String[] first = { "Paris", "100" };
-        String[] second = { "Clermont", "200" };
+        String[] firstTuple = { "Paris", "100" };
+        String[] secondTuple = { "Clermont", "200" };
 
-        assertTrue(reversedComparator.compare(first, second) < 0);
+        assertTrue(reversedComparator.compare(firstTuple, secondTuple) < 0);
     }
 
     @Test
     @DisplayName("Ignore unselected columns")
     void ignoreUnselectedColumns() {
-        String[] first = { "Paris", "100" };
-        String[] second = { "Paris", "200" };
+        String[] firstTuple = { "Paris", "100" };
+        String[] secondTuple = { "Paris", "200" };
 
-        assertEquals(0, singleColumnComparator.compare(first, second));
+        assertEquals(0, singleColumnComparator.compare(firstTuple, secondTuple));
     }
 }

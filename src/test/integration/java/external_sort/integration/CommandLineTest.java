@@ -16,6 +16,14 @@ import static org.junit.jupiter.api.Assertions.*;
 @DisplayName("Command Line Interface")
 class CommandLineTest extends ExternalSortTestSupport {
 
+    // ----- Constants -----
+
+    private static final String VALID_CSV_CONTENT = "Id;City\n1;Paris\n";
+
+    private static final String EMPTY_COLUMN_ARGUMENT = " ; ; ";
+    private static final String COMPARISON_MODES_AS_COLUMNS = "TXT;NUM;AUTO";
+    private static final String COLUMNS_WITH_WHITESPACE = " ; City ; Population ; ";
+
     // ----- Tests: Argument Validation -----
 
     @Test
@@ -33,22 +41,22 @@ class CommandLineTest extends ExternalSortTestSupport {
     @Test
     @DisplayName("Reject empty column argument")
     void rejectEmptyColumnArgument() throws IOException {
-        Path file = createCsv("Id;City\n1;Paris\n");
+        Path file = createCsv(VALID_CSV_CONTENT);
 
         assertThrows(IllegalArgumentException.class, () -> App.main(new String[] {
                 file.toString(),
-                " ; ; "
+                EMPTY_COLUMN_ARGUMENT
         }));
     }
 
     @Test
     @DisplayName("Reject comparison types as columns")
     void rejectComparisonTypesAsColumns() throws IOException {
-        Path file = createCsv("Id;City\n1;Paris\n");
+        Path file = createCsv(VALID_CSV_CONTENT);
 
         assertThrows(IllegalArgumentException.class, () -> App.main(new String[] {
                 file.toString(),
-                "TXT;NUM;AUTO"
+                COMPARISON_MODES_AS_COLUMNS
         }));
     }
 
@@ -84,10 +92,9 @@ class CommandLineTest extends ExternalSortTestSupport {
                         "10\n" +
                         "2\n");
 
-        List<String> result = readOutputAfter(() -> assertDoesNotThrow(() -> App.main(new String[] {
+        List<String> result = runCommandLine(
                 file.toString(),
-                ID_COLUMN
-        })));
+                ID_COLUMN);
 
         List<String> expected = List.of(
                 "Id",
@@ -106,11 +113,10 @@ class CommandLineTest extends ExternalSortTestSupport {
                         "Lyon;300\n" +
                         "Paris;100\n");
 
-        List<String> result = readOutputAfter(() -> assertDoesNotThrow(() -> App.main(new String[] {
+        List<String> result = runCommandLine(
                 file.toString(),
-                " ; City ; Population ; ",
-                TEXT_NUMERIC_MODES
-        })));
+                COLUMNS_WITH_WHITESPACE,
+                TEXT_NUMERIC_MODES);
 
         List<String> expected = List.of(
                 "City;Population",
@@ -123,19 +129,16 @@ class CommandLineTest extends ExternalSortTestSupport {
 
     @Test
     @DisplayName("Respect explicit text mode from command line")
-    void respectExplicitTextModeFromCommandLine()
-            throws IOException {
-
+    void respectExplicitTextModeFromCommandLine() throws IOException {
         Path file = createCsv(
                 "Id\n" +
                         "2\n" +
                         "10\n");
 
-        List<String> result = readOutputAfter(() -> assertDoesNotThrow(() -> App.main(new String[] {
+        List<String> result = runCommandLine(
                 file.toString(),
                 ID_COLUMN,
-                TEXT_MODE
-        })));
+                TEXT_MODE);
 
         List<String> expected = List.of(
                 "Id",
@@ -143,5 +146,19 @@ class CommandLineTest extends ExternalSortTestSupport {
                 "2");
 
         assertEquals(expected, result);
+    }
+
+    // ----- Helpers -----
+
+    /**
+     * Executes the application with the given command-line arguments
+     * and reads the generated output while preserving any existing output file.
+     *
+     * @param args command-line arguments
+     * @return sorted CSV lines, or null if no output is produced
+     * @throws IOException if output file handling fails
+     */
+    private List<String> runCommandLine(String... args) throws IOException {
+        return readOutputAfter(() -> assertDoesNotThrow(() -> App.main(args)));
     }
 }
