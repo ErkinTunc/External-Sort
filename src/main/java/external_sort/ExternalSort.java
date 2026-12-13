@@ -253,17 +253,13 @@ public class ExternalSort {
                 totalTuples++;
 
                 if (cacheSize == M) {
-                    sortCache(cacheSize);
-                    String fragmentName = getFragmentName(0, fragmentNumber++);
-                    saveCache(fragmentName, header, cacheSize);
+                    saveSortedFragment(cacheSize, fragmentNumber++);
                     cacheSize = 0;
                 }
             }
 
             if (cacheSize > 0) {
-                sortCache(cacheSize);
-                String fragmentName = getFragmentName(0, fragmentNumber++);
-                saveCache(fragmentName, header, cacheSize);
+                saveSortedFragment(cacheSize, fragmentNumber++);
             }
         }
 
@@ -610,6 +606,14 @@ public class ExternalSort {
                 + tuple1[regColumnIndex] + " / " + tuple1[comColumnIndex]
                 + (result2 < 0 ? " < " : result2 > 0 ? " > " : " == ")
                 + tuple2[regColumnIndex] + " / " + tuple2[comColumnIndex]);
+    }
+
+    // ------- Helper Methods -------
+
+    private void saveSortedFragment(int cacheSize, int fragmentNumber) throws IOException {
+        sortCache(cacheSize);
+        String fragmentName = getFragmentName(0, fragmentNumber);
+        saveCache(fragmentName, header, cacheSize);
     }
 
 }
