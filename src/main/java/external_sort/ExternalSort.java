@@ -332,72 +332,25 @@ public class ExternalSort {
     private int mergeGroup(int level, int startIndex, int fragmentCount, int outputIndex) throws IOException {
         if (fragmentCount <= 0)
             return 0;
+
         if (fragmentCount > M - 1)
             throw new IllegalArgumentException("nombre doit être ≤ M-1");
 
-        // 1) Ouvrir les fragments d'entrée
         BufferedReader[] readers = new BufferedReader[fragmentCount];
+
         try {
-            for (int j = 0; j < fragmentCount; j++) {
-                String inputFragmentName = getFragmentName(level, startIndex + j);
-                readers[j] = new BufferedReader(
-                        new InputStreamReader(new FileInputStream(inputFragmentName), StandardCharsets.UTF_8));
-            }
+            openFragmentReaders(readers, level, startIndex);
 
-            // 2) Préparer la sortie
             String outputFragmentName = getFragmentName(level + 1, outputIndex);
+
             try (FileWriter writer = new FileWriter(outputFragmentName)) {
-
-                // Écrire l’entête en sortie
                 writeCsvLine(writer, header);
+                loadFirstTuples(readers);
 
-                // 3) Charger le premier n-uplet de chaque entrée dans cache[0..fragmentCount-1]
-                for (int j = 0; j < fragmentCount; j++) {
-                    readers[j].readLine(); // sauter l’entête du fragment d’entrée
-                    String line = readers[j].readLine();
-                    cache[j] = (line == null) ? null : parseCsvLine(line);
-                }
-
-                // 4) Boucle de fusion
-                boolean wroteTuple = false;
-                while (true) {
-                    int minIndex = -1;
-                    for (int j = 0; j < fragmentCount; j++) {
-                        if (cache[j] == null)
-                            continue;
-                        if (minIndex == -1 || comparator.compare(cache[j], cache[minIndex]) < 0) {
-                            minIndex = j;
-                        }
-                    }
-                    if (minIndex == -1)
-                        break; // toutes les entrées sont épuisées
-
-                    // Utiliser la dernière case du cache (index M-1) comme tampon
-                    cache[M - 1] = cache[minIndex];
-
-                    // Écrire le n-uplet minimal
-                    writeCsvLine(writer, cache[M - 1]);
-                    wroteTuple = true;
-
-                    // Avancer dans la source du minimum
-                    String line = readers[minIndex].readLine();
-                    cache[minIndex] = (line == null) ? null : parseCsvLine(line);
-                }
-
-                return wroteTuple ? 1 : 0;
+                return mergeTuples(readers, writer);
             }
         } finally {
-            // 5) Fermer les entrées et nettoyer le cache utilisé
-            for (int j = 0; j < fragmentCount; j++) {
-                if (readers[j] != null) {
-                    try {
-                        readers[j].close();
-                    } catch (IOException ignore) {
-                    }
-                }
-            }
-            for (int j = 0; j < Math.min(fragmentCount + 1, M); j++)
-                cache[j] = null;
+            closeReadersAndClearCache(readers);
         }
     }
 
@@ -614,6 +567,83 @@ public class ExternalSort {
         sortCache(cacheSize);
         String fragmentName = getFragmentName(0, fragmentNumber);
         saveCache(fragmentName, header, cacheSize);
+    }
+
+    private void openFragmentReaders(
+            BufferedReader[] readers, int level, int startIndex)
+            throws IOException {
+
+        for (int j = 0; j < readers.length; j++) {
+            String inputFragmentName = getFragmentName(level, startIndex + j);
+
+            readers[j] = new BufferedReader(
+                    new InputStreamReader(
+                            new FileInputStream(inputFragmentName),
+                            StandardCharsets.UTF_8));
+        }
+    }
+
+    private void loadFirstTuples(BufferedReader[] readers) throws IOException {
+        for (int j = 0; j < readers.length; j++) {
+            readers[j].readLine(); // sauter l'entête du fragment d'entrée
+
+            String line = readers[j].readLine();
+            cache[j] = (line == null) ? null : parseCsvLine(line);
+        }
+    }
+
+    private int mergeTuples(BufferedReader[] readers, FileWriter writer)
+            throws IOException {
+
+        boolean wroteTuple = false;
+
+        while (true) {
+            int minIndex = findMinIndex(readers.length);
+
+            if (minIndex == -1)
+                break;
+
+            // Utiliser la dernière case du cache comme tampon
+            cache[M - 1] = cache[minIndex];
+
+            writeCsvLine(writer, cache[M - 1]);
+            wroteTuple = true;
+
+            // Avancer dans la source du minimum
+            String line = readers[minIndex].readLine();
+            cache[minIndex] = (line == null) ? null : parseCsvLine(line);
+        }
+
+        return wroteTuple ? 1 : 0;
+    }
+
+    private int findMinIndex(int fragmentCount) {
+        int minIndex = -1;
+
+        for (int j = 0; j < fragmentCount; j++) {
+            if (cache[j] == null)
+                continue;
+
+            if (minIndex == -1 || comparator.compare(cache[j], cache[minIndex]) < 0) {
+                minIndex = j;
+            }
+        }
+
+        return minIndex;
+    }
+
+    private void closeReadersAndClearCache(BufferedReader[] readers) {
+        for (int j = 0; j < readers.length; j++) {
+            if (readers[j] != null) {
+                try {
+                    readers[j].close();
+                } catch (IOException ignore) {
+                }
+            }
+        }
+
+        for (int j = 0; j < Math.min(readers.length + 1, M); j++)
+            cache[j] = null;
     }
 
 }
