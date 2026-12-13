@@ -22,11 +22,30 @@ import java.nio.charset.StandardCharsets;
  */
 public class ExternalSort {
 
-    // ----- Fields -----
+    // ----- Constants -----
 
     // Cache capacity in rows; cacheCapacity must be at least 3 for merging to
     // progress.
     private static final int DEFAULT_CACHE_CAPACITY = 10;
+    private static final int MIN_CACHE_CAPACITY = 3;
+
+    private static final int MAX_DELETE_ATTEMPTS = 3;
+    private static final int DELETE_RETRY_DELAY_MS = 5;
+
+    private static final int NOT_FOUND = -1;
+    private static final int INITIAL_FRAGMENT_LEVEL = 0;
+    private static final int KEEP_TRAILING_EMPTY_FIELDS = -1;
+
+    private static final String CSV_SEPARATOR = ";";
+    private static final String RUN_DIRECTORY_PREFIX = "run_";
+    private static final String FRAGMENT_FILE_PATTERN = "fragment_%s_%s.csv";
+    private static final String OUTPUT_FILE_NAME = "sorted.csv";
+
+    private static final Path FRAGMENTS_DIRECTORY = Paths.get("tmp", "fragments");
+    private static final Path OUTPUT_DIRECTORY = Paths.get("output");
+
+    // ----- Fields -----
+
     private final int cacheCapacity;
     private final String[][] cache;
     private final String path;
@@ -65,7 +84,7 @@ public class ExternalSort {
     public ExternalSort(String path, String[] columns,
             String typesCsv, int cacheCapacity) throws IOException {
 
-        if (cacheCapacity < 3) {
+        if (cacheCapacity < MIN_CACHE_CAPACITY) {
             throw new IllegalArgumentException("Cache capacity must be at least 3");
         }
 
@@ -74,7 +93,7 @@ public class ExternalSort {
         this.header = readHeader(path);
 
         this.runDir = createRunDir();
-        this.outputDir = Paths.get("output");
+        this.outputDir = OUTPUT_DIRECTORY;
 
         int[] columnIndices = resolveColumnIndices(columns);
         Comparateur.Type[] comparisonTypes = resolveComparisonTypes(columns, typesCsv);
@@ -102,7 +121,7 @@ public class ExternalSort {
                 throw new IOException("Fichier CSV vide: " + path);
             }
 
-            return headerLine.split(";", -1);
+            return headerLine.split(CSV_SEPARATOR, KEEP_TRAILING_EMPTY_FIELDS);
         }
     }
 
@@ -118,7 +137,7 @@ public class ExternalSort {
         int[] columnIndices = new int[columns.length];
 
         for (int i = 0; i < columns.length; i++) {
-            columnIndices[i] = -1;
+            columnIndices[i] = NOT_FOUND;
 
             for (int j = 0; j < header.length; j++) {
                 if (header[j].equals(columns[i])) {
@@ -127,7 +146,7 @@ public class ExternalSort {
                 }
             }
 
-            if (columnIndices[i] == -1)
+            if (columnIndices[i] == NOT_FOUND)
                 throw new RuntimeException("Colonne inconnue dans l'entête: " + columns[i]);
         }
 
@@ -154,7 +173,7 @@ public class ExternalSort {
             return comparisonTypes;
         }
 
-        String[] requestedTypes = Arrays.stream(typesCsv.split(";"))
+        String[] requestedTypes = Arrays.stream(typesCsv.split(CSV_SEPARATOR))
                 .map(String::trim)
                 .filter(value -> !value.isEmpty())
                 .toArray(String[]::new);
@@ -244,7 +263,7 @@ public class ExternalSort {
      * @throws IOException if a merge fails
      */
     private int mergeAllFragments(int fragmentCount) throws IOException {
-        int level = 0;
+        int level = INITIAL_FRAGMENT_LEVEL;
         int currentFragmentCount = fragmentCount;
 
         while (currentFragmentCount > 1) {
@@ -277,7 +296,7 @@ public class ExternalSort {
 
         ensureOutputDir();
 
-        Path finalOutput = outputDir.resolve("sorted.csv");
+        Path finalOutput = outputDir.resolve(OUTPUT_FILE_NAME);
 
         Files.copy(finalFragment, finalOutput, StandardCopyOption.REPLACE_EXISTING);
 
@@ -329,7 +348,7 @@ public class ExternalSort {
 
     private void saveSortedFragment(int cacheSize, int fragmentNumber) throws IOException {
         sortCache(cacheSize);
-        Path fragmentPath = getFragmentPath(0, fragmentNumber);
+        Path fragmentPath = getFragmentPath(INITIAL_FRAGMENT_LEVEL, fragmentNumber);
         saveCache(fragmentPath, header, cacheSize);
     }
 
@@ -444,7 +463,7 @@ public class ExternalSort {
         while (true) {
             int minIndex = findMinIndex(readers.length);
 
-            if (minIndex == -1)
+            if (minIndex == NOT_FOUND)
                 break;
 
             // Reserve the final cache slot for the output tuple.
@@ -466,13 +485,14 @@ public class ExternalSort {
      * @return index of the minimum tuple, or -1 if all inputs are exhausted
      */
     private int findMinIndex(int fragmentCount) {
-        int minIndex = -1;
+        int minIndex = NOT_FOUND;
 
         for (int j = 0; j < fragmentCount; j++) {
             if (cache[j] == null)
                 continue;
 
-            if (minIndex == -1 || comparator.compare(cache[j], cache[minIndex]) < 0) {
+            if (minIndex == NOT_FOUND
+                    || comparator.compare(cache[j], cache[minIndex]) < 0) {
                 minIndex = j;
             }
         }
@@ -503,7 +523,7 @@ public class ExternalSort {
      * @return field values in their original order
      */
     public static String[] parseCsvLine(String line) {
-        String[] values = line.split(";", -1);
+        String[] values = line.split(CSV_SEPARATOR, KEEP_TRAILING_EMPTY_FIELDS);
         for (int i = 0; i < values.length; i++)
             values[i] = values[i].trim();
         return values;
@@ -522,7 +542,7 @@ public class ExternalSort {
 
         for (int i = 0; i < values.length; i++) {
             if (i > 0) {
-                lineBuilder.append(';');
+                lineBuilder.append(CSV_SEPARATOR);
             }
             String value = (values[i] == null) ? "" : values[i];
             lineBuilder.append(value);
@@ -535,14 +555,17 @@ public class ExternalSort {
     // ----- File and Directory Management -----
 
     private static Path createRunDir() {
-        Path baseDirectory = Paths.get("tmp", "fragments");
-
         try {
-            Files.createDirectories(baseDirectory);
-            return Files.createTempDirectory(baseDirectory, "run_");
+            Files.createDirectories(FRAGMENTS_DIRECTORY);
+
+            return Files.createTempDirectory(
+                    FRAGMENTS_DIRECTORY, RUN_DIRECTORY_PREFIX);
+
         } catch (IOException e) {
             throw new RuntimeException(
-                    "Impossible de créer le dossier run: " + baseDirectory, e);
+                    "Impossible de créer le dossier run: "
+                            + FRAGMENTS_DIRECTORY,
+                    e);
         }
     }
 
@@ -556,7 +579,7 @@ public class ExternalSort {
 
     private Path getFragmentPath(int level, int fragmentNumber) {
         return runDir.resolve(
-                String.format("fragment_%s_%s.csv", level, fragmentNumber));
+                String.format(FRAGMENT_FILE_PATTERN, level, fragmentNumber));
     }
 
     /**
@@ -571,14 +594,14 @@ public class ExternalSort {
         for (int i = 0; i < fragmentCount; i++) {
             File temporaryFragment = getFragmentPath(level, i).toFile();
             boolean deleted = false;
-            for (int attempt = 0; attempt < 3 && temporaryFragment.exists(); attempt++) {
+            for (int attempt = 0; attempt < MAX_DELETE_ATTEMPTS && temporaryFragment.exists(); attempt++) {
                 deleted = temporaryFragment.delete();
                 if (deleted)
                     break;
                 // Retry after a short pause and GC to mitigate transient Windows file locks.
                 System.gc();
                 try {
-                    Thread.sleep(5);
+                    Thread.sleep(DELETE_RETRY_DELAY_MS);
                 } catch (InterruptedException ignore) {
                 }
             }

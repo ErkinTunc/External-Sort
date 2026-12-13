@@ -8,6 +8,16 @@ import java.util.Arrays;
 
 public class App {
 
+    // ----- Constants -----
+
+    private static final int MIN_ARGUMENT_COUNT = 2;
+
+    private static final int INPUT_PATH_INDEX = 0;
+    private static final int COLUMNS_INDEX = 1;
+    private static final int TYPES_INDEX = 2;
+
+    private static final String ARGUMENT_SEPARATOR = ";";
+
     // ----- Entry Point -----
 
     /**
@@ -18,16 +28,16 @@ public class App {
      * @throws Exception if validation or sorting fails
      */
     public static void main(String[] args) throws Exception {
-        if (args.length < 2) {
+        if (args.length < MIN_ARGUMENT_COUNT) {
             printUsage();
             return;
         }
 
         long startTime = System.currentTimeMillis();
 
-        String inputPath = validateInputFile(args[0]);
-        String[] columns = parseColumns(args[1]);
-        String typesCsv = args.length >= 3 ? args[2] : null;
+        String inputPath = validateInputFile(args[INPUT_PATH_INDEX]);
+        String[] columns = parseColumns(args[COLUMNS_INDEX]);
+        String typesCsv = args.length > TYPES_INDEX ? args[TYPES_INDEX] : null;
 
         ExternalSort sorter = new ExternalSort(inputPath, columns, typesCsv);
         sorter.sort();
@@ -68,7 +78,7 @@ public class App {
      *         or the argument contains only comparison mode names
      */
     private static String[] parseColumns(String columnArgument) {
-        String[] columns = Arrays.stream(columnArgument.split(";"))
+        String[] columns = Arrays.stream(columnArgument.split(ARGUMENT_SEPARATOR))
                 .map(String::trim)
                 .filter(value -> !value.isEmpty())
                 .toArray(String[]::new);
