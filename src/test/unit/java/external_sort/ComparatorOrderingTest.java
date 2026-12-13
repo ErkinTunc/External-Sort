@@ -236,6 +236,33 @@ class ComparatorOrderingTest {
         assertEquals(0, emptyComparateur.compare(first, second));
     }
 
+    @Test
+    @DisplayName("Compare numeric values beyond long range")
+    void compareNumericValuesBeyondLongRange() {
+        String[] first = { "9223372036854775808" };
+        String[] second = { "9223372036854775809" };
+
+        assertTrue(comparateur.compare(first, second) < 0);
+    }
+
+    @Test
+    @DisplayName("Compare large numeric value with smaller value")
+    void compareLargeNumericValueWithSmallerValue() {
+        String[] first = { "99999999999999999999" };
+        String[] second = { "10" };
+
+        assertTrue(comparateur.compare(first, second) > 0);
+    }
+
+    @Test
+    @DisplayName("Compare equivalent numeric values beyond long range")
+    void compareEquivalentNumericValuesBeyondLongRange() {
+        String[] first = { "09223372036854775808" };
+        String[] second = { "9223372036854775808" };
+
+        assertEquals(0, comparateur.compare(first, second));
+    }
+
     // ----- Tests: Comparator Contract -----
 
     @Test
