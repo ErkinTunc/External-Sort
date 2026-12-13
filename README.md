@@ -15,14 +15,14 @@ municipality name using a cache of only **10 rows**.
 ./gradlew run --args="data/communes.csv REG;COM TXT;TXT"
 ```
 
-<!--
+
 <p align="center">
   <a href="docs/imgs/demos/external-sort-demo.png">
-    <img src="docs/imgs/demos/external-sort-demo.png"
+    <img src="/docs/imgs/demos/external-sort-demo.png"
          alt="External sort demonstration" width="650">
   </a>
 </p>
--->
+
 
 <div align="center">
 
