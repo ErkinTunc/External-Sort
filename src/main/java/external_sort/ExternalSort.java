@@ -324,20 +324,20 @@ public class ExternalSort {
 
     /**
      * Merges consecutive sorted fragments from one level into the next level.
-     * At most M - 1 input fragments are allowed because the last cache slot
-     * is reserved for output. Readers are closed even if merging fails.
+     * The last cache slot is reserved for output, leaving M - 1 input slots.
      *
      * @param level         input fragment level
      * @param startIndex    index of the first input fragment
      * @param fragmentCount number of input fragments
-     * @param outputIndex   index of the resulting fragment at the next level
-     * @return 1 if at least one data row was written, otherwise 0
+     * @param outputIndex   index of the resulting fragment
      * @throws IllegalArgumentException if fragmentCount exceeds M - 1
      * @throws IOException              if reading or writing fails
      */
-    private int mergeGroup(int level, int startIndex, int fragmentCount, int outputIndex) throws IOException {
+    private void mergeGroup(int level, int startIndex,
+            int fragmentCount, int outputIndex) throws IOException {
+
         if (fragmentCount <= 0)
-            return 0;
+            return;
 
         if (fragmentCount > M - 1)
             throw new IllegalArgumentException("nombre doit être ≤ M-1");
@@ -352,8 +352,7 @@ public class ExternalSort {
             try (FileWriter writer = new FileWriter(outputFragmentName)) {
                 writeCsvLine(writer, header);
                 loadFirstTuples(readers);
-
-                return mergeTuples(readers, writer);
+                mergeTuples(readers, writer);
             }
         } finally {
             closeReadersAndClearCache(readers);
@@ -386,18 +385,15 @@ public class ExternalSort {
     }
 
     /**
-     * Writes the smallest available tuple, then advances only its source reader.
-     * Assumes each input fragment is sorted and its first tuple is in the cache.
+     * Merges sorted input tuples by repeatedly writing the smallest
+     * available tuple and advancing its source reader.
      *
-     * @param readers input readers positioned after the currently cached tuples
+     * @param readers input readers positioned after the cached tuples
      * @param writer  output writer with the header already written
-     * @return 1 if any tuple was written, otherwise 0
      * @throws IOException if reading or writing fails
      */
-    private int mergeTuples(BufferedReader[] readers, FileWriter writer)
+    private void mergeTuples(BufferedReader[] readers, FileWriter writer)
             throws IOException {
-
-        boolean wroteTuple = false;
 
         while (true) {
             int minIndex = findMinIndex(readers.length);
@@ -409,14 +405,11 @@ public class ExternalSort {
             cache[M - 1] = cache[minIndex];
 
             writeCsvLine(writer, cache[M - 1]);
-            wroteTuple = true;
 
             // Only the source of the emitted tuple needs a new row.
             String line = readers[minIndex].readLine();
             cache[minIndex] = (line == null) ? null : parseCsvLine(line);
         }
-
-        return wroteTuple ? 1 : 0;
     }
 
     /**
