@@ -1,5 +1,6 @@
 package app;
 
+import console.Terminal;
 import external_sort.ExternalSort;
 
 import java.io.File;
@@ -45,6 +46,14 @@ public class App {
         String typesCsv = args.length > TYPES_INDEX ? args[TYPES_INDEX] : null;
 
         ExternalSort sorter = new ExternalSort(inputPath, columns, typesCsv);
+        Terminal.info("========================================");
+        Terminal.info("          EXTERNAL SORT ENGINE");
+        Terminal.info("========================================");
+        System.out.println("Input file       : " + inputPath);
+        System.out.println("Sort columns     : " + String.join(", ", columns));
+        System.out.println("Comparison modes : " + (typesCsv == null || typesCsv.trim().isEmpty() ? "AUTO" : typesCsv));
+        System.out.println();
+
         sorter.sort();
 
         printExecutionTime(startTime);
@@ -53,11 +62,11 @@ public class App {
     // ------- Helper Methods -------
 
     private static void printUsage() {
-        System.out.println("Le premier argument est un fichier CSV");
-        System.out.println("Le deuxième argument est les colonnes pour le tri");
-        System.out.println(
-                "Le troisième argument (optionnel) est les types (NUM;TXT;...) par colonne Sinon automatique");
-        System.out.println("PowerShell: utilisez des guillemets pour ';' : \"COL1;COL2\"");
+        Terminal.info("Usage: <csv-file> <columns> [comparison-modes]");
+        System.out.println("Example: data/communes.csv REG;COM TXT;TXT");
+        System.out.println("Comparison modes: NUM, TXT, AUTO (default)");
+        System.out.println("Separate columns and modes with semicolons.");
+        System.out.println("PowerShell: quote arguments containing semicolons.");
     }
 
     /**
@@ -75,7 +84,7 @@ public class App {
 
         if (!inputFile.exists() || !inputFile.isFile()) {
             throw new FileNotFoundException(
-                    "Fichier introuvable: " + inputFile.getPath());
+                    "Input file not found: " + inputFile.getPath());
         }
 
         return inputPath;
@@ -101,7 +110,7 @@ public class App {
 
         if (columns.length == 0) {
             throw new IllegalArgumentException(
-                    "Aucune colonne valide fournie. Exemple: \"REG;COM\"");
+                    "No valid columns provided. Example: \"REG;COM\"");
         }
 
         // Guard against accidentally passing comparison modes as the column argument.
@@ -112,16 +121,14 @@ public class App {
 
         if (looksLikeTypesOnly) {
             throw new IllegalArgumentException(
-                    "2e argument doit être la liste des colonnes, pas les types.\n"
-                            + "Ex: java ... data.csv \"REG;COM\" \"TXT;TXT\"");
+                    "The second argument must contain column names, not comparison modes.\n"
+                            + "Example: data.csv \"REG;COM\" \"TXT;TXT\"");
         }
 
         return columns;
     }
 
     private static void printExecutionTime(long startTime) {
-        System.out.println(
-                "Temps d'éxécution : "
-                        + (System.currentTimeMillis() - startTime) + "ms");
+        System.out.println("Execution time   : " + (System.currentTimeMillis() - startTime) + " ms");
     }
 }
