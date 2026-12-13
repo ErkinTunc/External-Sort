@@ -10,7 +10,7 @@ repositories {
 }
 
 application {
-    mainClass = 'external_sort.ExternalSort'
+    mainClass = 'app.App'
 }
 
 sourceSets {
@@ -49,7 +49,7 @@ pitest {
     pitestVersion = '1.22.1'
     junit5PluginVersion = '1.2.3'
 
-    targetClasses = ['external_sort.*']
+    targetClasses = ['external_sort.*', 'app.*']
     targetTests = ['external_sort.*']
 
     outputFormats = ['HTML']
