@@ -40,8 +40,6 @@ public class ExternalSort {
 
     // ----- Constructors -----
 
-    // ----- Constructors -----
-
     public ExternalSort(String path, String[] columns) throws IOException {
         this(path, columns, null);
     }
@@ -368,8 +366,8 @@ public class ExternalSort {
 
     /**
      * Merges consecutive sorted fragments from one level into the next level.
-     * The last cache slot is reserved for output, leaving cacheCapacity - 1 input
-     * slots.
+     * The last cache slot is reserved for output, leaving cacheCapacity - 1
+     * input slots.
      *
      * @param level         input fragment level
      * @param startIndex    index of the first input fragment
@@ -400,7 +398,9 @@ public class ExternalSort {
                 mergeTuples(readers, writer);
             }
         } finally {
-            closeReadersAndClearCache(readers);
+            closeReaders(readers);
+            Arrays.fill(cache, 0,
+                    Math.min(readers.length + 1, cacheCapacity), null);
         }
     }
 
@@ -479,18 +479,17 @@ public class ExternalSort {
         return minIndex;
     }
 
-    private void closeReadersAndClearCache(BufferedReader[] readers) {
-        for (int j = 0; j < readers.length; j++) {
-            if (readers[j] != null) {
-                try {
-                    readers[j].close();
-                } catch (IOException ignore) {
-                }
+    private void closeReaders(BufferedReader[] readers) {
+        for (BufferedReader reader : readers) {
+            if (reader == null)
+                continue;
+
+            try {
+                reader.close();
+            } catch (IOException ignore) {
+                // Continue closing the remaining readers.
             }
         }
-
-        for (int j = 0; j < Math.min(readers.length + 1, cacheCapacity); j++)
-            cache[j] = null;
     }
 
     // ----- CSV Utilities -----
