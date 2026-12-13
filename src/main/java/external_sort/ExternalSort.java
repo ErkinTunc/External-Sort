@@ -7,8 +7,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 
 import java.nio.charset.StandardCharsets;
 
@@ -538,14 +536,15 @@ public class ExternalSort {
     // ----- File and Directory Management -----
 
     private static Path createRunDir() {
-        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
-        Path directory = Paths.get("tmp", "fragments", "run_" + timestamp);
+        Path baseDirectory = Paths.get("tmp", "fragments");
+
         try {
-            Files.createDirectories(directory);
+            Files.createDirectories(baseDirectory);
+            return Files.createTempDirectory(baseDirectory, "run_");
         } catch (IOException e) {
-            throw new RuntimeException("Impossible de créer le dossier run: " + directory, e);
+            throw new RuntimeException(
+                    "Impossible de créer le dossier run: " + baseDirectory, e);
         }
-        return directory;
     }
 
     private void ensureOutputDir() {
