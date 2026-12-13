@@ -14,8 +14,10 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * Sorts semicolon-separated CSV files using disk-backed merge sort.
- * Initial fragments contain at most M data rows. Each merge combines at most
- * M - 1 fragments, reserving the last cache slot for the output tuple.
+ * Initial fragments contain at most cacheCapacity data rows. Each merge
+ * combines at most
+ * cacheCapacity - 1 fragments, reserving the last cache slot for the output
+ * tuple.
  *
  * @author Erkin Tunc BOYA
  * @since 2025-10-01
@@ -24,8 +26,10 @@ public class ExternalSort {
 
     // ----- Fields -----
 
-    // Cache capacity in rows; M must be at least 3 for merging to progress.
-    public static int M = 10;
+    // Cache capacity in rows; cacheCapacity must be at least 3 for merging to
+    // progress.
+    private static final int DEFAULT_CACHE_CAPACITY = 10;
+    private final int cacheCapacity;
     public final String[][] cache;
     public final String path;
     public final String[] header;
@@ -36,26 +40,40 @@ public class ExternalSort {
 
     // ----- Constructors -----
 
+    // ----- Constructors -----
+
     public ExternalSort(String path, String[] columns) throws IOException {
-        this(path, columns, null); // null selects AUTO for all columns.
+        this(path, columns, null);
+    }
+
+    public ExternalSort(String path, String[] columns, String typesCsv)
+            throws IOException {
+        this(path, columns, typesCsv, DEFAULT_CACHE_CAPACITY);
     }
 
     /**
-     * Prepares the sorter using the CSV header and the requested column order.
-     * Creates the run directory and allocates a cache of M rows.
+     * Initializes the sorter with a fixed cache capacity.
+     * At least three slots are required to allow merging to progress.
      *
-     * @param path     path to the input CSV file
-     * @param columns  column names in decreasing order of priority
-     * @param typesCsv semicolon-separated NUM, TXT or AUTO modes; null or blank
-     *                 selects AUTO
-     * @throws IOException              if the input cannot be read or contains no
-     *                                  header
-     * @throws IllegalArgumentException if the number of modes is incorrect or a
-     *                                  mode is unknown
-     * @throws RuntimeException         if a requested column is missing or the run
-     *                                  directory cannot be created
+     * @param path          input CSV file path
+     * @param columns       sorting columns in priority order
+     * @param typesCsv      comparison modes; null or blank selects AUTO
+     * @param cacheCapacity maximum number of rows in the cache
+     * @throws IllegalArgumentException if the capacity is below 3
+     *                                  or the comparison mode configuration is
+     *                                  invalid
+     * @throws IOException              if the input cannot be read or is empty
+     * @throws RuntimeException         if a requested column is unknown
+     *                                  or the run directory cannot be created
      */
-    public ExternalSort(String path, String[] columns, String typesCsv) throws IOException {
+    public ExternalSort(String path, String[] columns,
+            String typesCsv, int cacheCapacity) throws IOException {
+
+        if (cacheCapacity < 3) {
+            throw new IllegalArgumentException("Cache capacity must be at least 3");
+        }
+
+        this.cacheCapacity = cacheCapacity;
         this.path = path;
         this.header = readHeader(path);
 
@@ -66,7 +84,7 @@ public class ExternalSort {
         Comparateur.Type[] comparisonTypes = resolveComparisonTypes(columns, typesCsv);
 
         this.comparator = new Comparateur(columnIndices, comparisonTypes);
-        this.cache = new String[M][header.length];
+        this.cache = new String[cacheCapacity][header.length];
     }
 
     // --- Helper Methods ---
@@ -178,11 +196,11 @@ public class ExternalSort {
      */
     public void sort() throws IOException {
         int totalTuples = createInitialFragments();
-        int fragmentCount = (totalTuples + M - 1) / M;
+        int fragmentCount = (totalTuples + cacheCapacity - 1) / cacheCapacity;
 
         System.out.println("[Tri externe] Niveau 0 généré.");
         System.out.println(" - N-uplets lus   : " + totalTuples);
-        System.out.println(" - Taille M       : " + M);
+        System.out.println(" - Taille M       : " + cacheCapacity);
         System.out.println(" - #fragments     : " + fragmentCount);
 
         if (fragmentCount == 0)
@@ -210,9 +228,9 @@ public class ExternalSort {
         while (currentFragmentCount > 1) {
             int producedFragmentCount = 0;
 
-            // Reserve one cache slot for output, leaving M - 1 input slots.
-            for (int startIndex = 0; startIndex < currentFragmentCount; startIndex += (M - 1)) {
-                int groupSize = Math.min(M - 1, currentFragmentCount - startIndex);
+            // Reserve one cache slot for output, leaving cacheCapacity - 1 input slots.
+            for (int startIndex = 0; startIndex < currentFragmentCount; startIndex += (cacheCapacity - 1)) {
+                int groupSize = Math.min(cacheCapacity - 1, currentFragmentCount - startIndex);
 
                 mergeGroup(level, startIndex, groupSize, producedFragmentCount);
                 producedFragmentCount++;
@@ -246,7 +264,8 @@ public class ExternalSort {
     // ----- Initial Fragment Creation -----
 
     /**
-     * Reads data rows in batches of at most M and writes sorted level-zero
+     * Reads data rows in batches of at most cacheCapacity and writes sorted
+     * level-zero
      * fragments.
      * The header is excluded from the row count and written to each fragment.
      *
@@ -269,7 +288,7 @@ public class ExternalSort {
                 cacheSize++;
                 totalTuples++;
 
-                if (cacheSize == M) {
+                if (cacheSize == cacheCapacity) {
                     saveSortedFragment(cacheSize, fragmentNumber++);
                     cacheSize = 0;
                 }
@@ -300,13 +319,14 @@ public class ExternalSort {
      *
      * @param path   destination CSV file
      * @param header column names to write first
-     * @param size   number of cache slots to inspect, from 0 to M inclusive
+     * @param size   number of cache slots to inspect, from 0 to cacheCapacity
+     *               inclusive
      * @throws IllegalArgumentException if size is outside the permitted range
      * @throws IOException              if writing fails
      */
     private void saveCache(String path, String[] header, int size) throws IOException {
 
-        if (size < 0 || size > M) {
+        if (size < 0 || size > cacheCapacity) {
             throw new IllegalArgumentException("taille doit etre dans l'intervalle [0, M]");
         }
         try (FileWriter writer = new FileWriter(path)) {
@@ -324,13 +344,14 @@ public class ExternalSort {
 
     /**
      * Merges consecutive sorted fragments from one level into the next level.
-     * The last cache slot is reserved for output, leaving M - 1 input slots.
+     * The last cache slot is reserved for output, leaving cacheCapacity - 1 input
+     * slots.
      *
      * @param level         input fragment level
      * @param startIndex    index of the first input fragment
      * @param fragmentCount number of input fragments
      * @param outputIndex   index of the resulting fragment
-     * @throws IllegalArgumentException if fragmentCount exceeds M - 1
+     * @throws IllegalArgumentException if fragmentCount exceeds cacheCapacity - 1
      * @throws IOException              if reading or writing fails
      */
     private void mergeGroup(int level, int startIndex,
@@ -339,7 +360,7 @@ public class ExternalSort {
         if (fragmentCount <= 0)
             return;
 
-        if (fragmentCount > M - 1)
+        if (fragmentCount > cacheCapacity - 1)
             throw new IllegalArgumentException("nombre doit être ≤ M-1");
 
         BufferedReader[] readers = new BufferedReader[fragmentCount];
@@ -402,9 +423,9 @@ public class ExternalSort {
                 break;
 
             // Reserve the final cache slot for the output tuple.
-            cache[M - 1] = cache[minIndex];
+            cache[cacheCapacity - 1] = cache[minIndex];
 
-            writeCsvLine(writer, cache[M - 1]);
+            writeCsvLine(writer, cache[cacheCapacity - 1]);
 
             // Only the source of the emitted tuple needs a new row.
             String line = readers[minIndex].readLine();
@@ -444,7 +465,7 @@ public class ExternalSort {
             }
         }
 
-        for (int j = 0; j < Math.min(readers.length + 1, M); j++)
+        for (int j = 0; j < Math.min(readers.length + 1, cacheCapacity); j++)
             cache[j] = null;
     }
 

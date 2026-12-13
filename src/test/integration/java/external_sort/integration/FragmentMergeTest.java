@@ -1,6 +1,5 @@
 package external_sort.integration;
 
-import external_sort.ExternalSort;
 import external_sort.ExternalSortTestSupport;
 
 import org.junit.jupiter.api.Test;
@@ -17,8 +16,6 @@ class FragmentMergeTest extends ExternalSortTestSupport {
 
     @Test
     void sortFileSmallerThanCache() throws IOException {
-        ExternalSort.M = 3;
-
         Path file = createCsv(
                 "Id\n" +
                         "2\n" +
@@ -30,13 +27,11 @@ class FragmentMergeTest extends ExternalSortTestSupport {
                 "2");
 
         assertEquals(expected, sortCsv(
-                file, new String[] { "Id" }, "NUM"));
+                file, new String[] { "Id" }, "NUM", 3));
     }
 
     @Test
     void sortFileEqualToCacheSize() throws IOException {
-        ExternalSort.M = 3;
-
         Path file = createCsv(
                 "Id\n" +
                         "3\n" +
@@ -50,13 +45,11 @@ class FragmentMergeTest extends ExternalSortTestSupport {
                 "3");
 
         assertEquals(expected, sortCsv(
-                file, new String[] { "Id" }, "NUM"));
+                file, new String[] { "Id" }, "NUM", 3));
     }
 
     @Test
     void sortFileLargerThanCache() throws IOException {
-        ExternalSort.M = 3;
-
         Path file = createCsv(
                 "Id\n" +
                         "4\n" +
@@ -72,15 +65,13 @@ class FragmentMergeTest extends ExternalSortTestSupport {
                 "4");
 
         assertEquals(expected, sortCsv(
-                file, new String[] { "Id" }, "NUM"));
+                file, new String[] { "Id" }, "NUM", 3));
     }
 
     // ---------- Tests: Merge Behavior -----------
 
     @Test
     void mergeTwoFullFragments() throws IOException {
-        ExternalSort.M = 3;
-
         Path file = createCsv(
                 "Id\n" +
                         "6\n" +
@@ -100,13 +91,11 @@ class FragmentMergeTest extends ExternalSortTestSupport {
                 "6");
 
         assertEquals(expected, sortCsv(
-                file, new String[] { "Id" }, "NUM"));
+                file, new String[] { "Id" }, "NUM", 3));
     }
 
     @Test
     void mergeFragmentsAcrossMultiplePasses() throws IOException {
-        ExternalSort.M = 3;
-
         Path file = createCsv(
                 "Id\n" +
                         "7\n" +
@@ -128,13 +117,11 @@ class FragmentMergeTest extends ExternalSortTestSupport {
                 "7");
 
         assertEquals(expected, sortCsv(
-                file, new String[] { "Id" }, "NUM"));
+                file, new String[] { "Id" }, "NUM", 3));
     }
 
     @Test
     void preserveDuplicateValuesAcrossFragments() throws IOException {
-        ExternalSort.M = 3;
-
         Path file = createCsv(
                 "Id\n" +
                         "3\n" +
@@ -154,14 +141,12 @@ class FragmentMergeTest extends ExternalSortTestSupport {
                 "3");
 
         assertEquals(expected, sortCsv(
-                file, new String[] { "Id" }, "NUM"));
+                file, new String[] { "Id" }, "NUM", 3));
     }
 
     @Test
     void preserveRelativeOrderOfEqualKeysAcrossFragments()
             throws IOException {
-
-        ExternalSort.M = 3;
 
         Path file = createCsv(
                 "Id;City\n" +
@@ -182,6 +167,6 @@ class FragmentMergeTest extends ExternalSortTestSupport {
                 "6;Paris");
 
         assertEquals(expected, sortCsv(
-                file, new String[] { "City" }, "TXT"));
+                file, new String[] { "City" }, "TXT", 3));
     }
 }

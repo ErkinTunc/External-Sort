@@ -1,7 +1,5 @@
 package external_sort;
 
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
@@ -17,19 +15,6 @@ public abstract class ExternalSortTestSupport {
     @TempDir
     protected Path tempDir;
 
-    private int originalMemorySize;
-
-    @BeforeEach
-    void setUp() {
-        originalMemorySize = ExternalSort.M;
-        ExternalSort.M = 10;
-    }
-
-    @AfterEach
-    void tearDown() {
-        ExternalSort.M = originalMemorySize;
-    }
-
     // ---------- Helpers -----------
 
     protected Path createCsv(String content) throws IOException {
@@ -41,9 +26,16 @@ public abstract class ExternalSortTestSupport {
             Path file, String[] columns, String types)
             throws IOException {
 
+        return sortCsv(file, columns, types, 10);
+    }
+
+    protected List<String> sortCsv(
+            Path file, String[] columns, String types,
+            int cacheCapacity) throws IOException {
+
         return readOutputAfter(() -> {
             ExternalSort sorter = new ExternalSort(
-                    file.toString(), columns, types);
+                    file.toString(), columns, types, cacheCapacity);
 
             sorter.sort();
         });

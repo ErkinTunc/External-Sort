@@ -49,7 +49,7 @@ class SortConfigurationTest extends ExternalSortTestSupport {
                 file.toString(),
                 new String[] { "City" });
 
-        assertEquals(ExternalSort.M, sorter.cache.length);
+        assertEquals(10, sorter.cache.length);
         assertEquals(3, sorter.cache[0].length);
     }
 
@@ -74,7 +74,8 @@ class SortConfigurationTest extends ExternalSortTestSupport {
     void rejectUnknownColumn() throws IOException {
         Path file = createCsv("Id;City;Population\n1;Paris;200\n");
 
-        assertThrowsExactly(RuntimeException.class, () -> new ExternalSort(file.toString(), new String[] { "Country" }));
+        assertThrowsExactly(RuntimeException.class,
+                () -> new ExternalSort(file.toString(), new String[] { "Country" }));
     }
 
     @Test
@@ -234,7 +235,8 @@ class SortConfigurationTest extends ExternalSortTestSupport {
     void rejectMissingCsvFile() {
         Path file = tempDir.resolve("missing.csv");
 
-        assertThrows(FileNotFoundException.class, () -> new ExternalSort(file.toString(), new String[] { "City" }));
+        assertThrows(FileNotFoundException.class,
+                () -> new ExternalSort(file.toString(), new String[] { "City" }));
     }
 
     @Test
