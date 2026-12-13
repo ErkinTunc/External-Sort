@@ -1,30 +1,3 @@
-
-/**
- * TriExterne.java : implémente un tri externe sur un fichier CSV.
- * 
- * Fonctionnalités :
- * - Lit un fichier CSV avec une entête (noms de colonnes).
- * - Trie les lignes selon une ou plusieurs colonnes (comme ORDER BY en SQL).
- * - Utilise un tri externe avec un cache de taille M (nombre de lignes).
- * - Génère des fragments triés, puis les fusionne par groupes de (M-1).
- * - Produit un fichier trié final.
- * - Nettoie les fragments temporaires après usage.
- * - Permet de gérer des fichiers plus grands que la mémoire disponible.
- * 
- * Usage: java TriExterne <fichier.csv> <colonne1;colonne2;...> [<type1;type2;...>(optionnel)]
- * Exemple: java TriExterne data.csv "Nom;Age"
- *          java TriExterne data.csv "Nom;Age" "TXT;NUM"
- * 
- * Limite: M doit être au moins 3 pour permettre la fusion.
- * 
- * @author Erkin Tunc BOYA
- * @version 1.15
- * @since   2025-10-01
- * 
- * @see     Comparateur
- * @throws  RuntimeException si une colonne demandée n’existe pas dans l’entête
- */
-
 package external_sort;
 
 import java.io.*;
@@ -39,47 +12,49 @@ import java.time.format.DateTimeFormatter;
 
 import java.nio.charset.StandardCharsets;
 
+/**
+ * Sorts semicolon-separated CSV files using disk-backed merge sort.
+ * Initial fragments contain at most M data rows. Each merge combines at most
+ * M - 1 fragments, reserving the last cache slot for the output tuple.
+ *
+ * @author Erkin Tunc BOYA
+ * @version 1.15
+ * @since 2025-10-01
+ */
 public class ExternalSort {
 
     // ----- Fields -----
 
-    // size of the cache in number of n-uplet
-    // M >= 3
+    // Cache capacity in rows; M must be at least 3 for merging to progress.
     public static int M = 10;
-    public final String[][] cache; // cache en mémoire pour stocker temporairement les lignes
-    public final String path; // chemin du fichier CSV à trier
-    public final String[] header; // liste des noms de colonnes du fichier CSV
-    public final Comparateur comparator; // comparateur pour trier les lignes selon les colonnes demandées
+    public final String[][] cache;
+    public final String path;
+    public final String[] header;
+    public final Comparateur comparator;
 
-    private final Path runDir; // tmp/fragments/run_YYYYMMDD_HHMMSS
-    private final Path outputDir; // output/
+    private final Path runDir;
+    private final Path outputDir;
 
     // ----- Constructors -----
 
-    /**
-     * Constructeur rétro-compatible : types AUTO (déduction à la volée).
-     */
     public ExternalSort(String path, String[] columns) throws IOException {
-        this(path, columns, null);// null => AUTO
+        this(path, columns, null); // null selects AUTO for all columns.
     }
 
     /**
-     * Constructeur de TriExterne : ouvre le fichier CSV et prépare le tri.
-     * - Lit l'entête du fichier pour récupérer les noms de colonnes.
-     * - Vérifie que les colonnes demandées pour le tri existent.
-     * - Crée un comparateur basé sur ces colonnes.
-     * - Initialise un cache en mémoire pour stocker temporairement les lignes.
+     * Prepares the sorter using the CSV header and the requested column order.
+     * Creates the run directory and allocates a cache of M rows.
      *
-     * <p>
-     * Constructeur typé : force NUM/TXT par colonne (même longueur que colonnes).
-     * </p>
-     * 
-     * @param path    le chemin du fichier CSV à trier
-     * @param columns le nom des colonnes d'une table (comme dans une clause ORDER
-     *                BY en SQL)
-     * @throws FileNotFoundException si le fichier n'existe pas
-     * @throws IOException           si le fichier n'existe pas ou si une erreur de
-     *                               lecture
+     * @param path     path to the input CSV file
+     * @param columns  column names in decreasing order of priority
+     * @param typesCsv semicolon-separated NUM, TXT or AUTO modes; null or blank
+     *                 selects AUTO
+     * @throws IOException              if the input cannot be read or contains no
+     *                                  header
+     * @throws IllegalArgumentException if the number of modes is incorrect or a
+     *                                  mode is unknown
+     * @throws RuntimeException         if a requested column is missing or the run
+     *                                  directory cannot be created
      */
     public ExternalSort(String path, String[] columns, String typesCsv) throws IOException {
         this.path = path;
@@ -97,6 +72,14 @@ public class ExternalSort {
 
     // --- Helper Methods ---
 
+    /**
+     * Reads the UTF-8 header without trimming column names or dropping empty
+     * fields.
+     *
+     * @param path path to the input CSV file
+     * @return column names in file order
+     * @throws IOException if the file cannot be read or has no first line
+     */
     private static String[] readHeader(String path) throws IOException {
         try (BufferedReader headerReader = new BufferedReader(
                 new InputStreamReader(new FileInputStream(path), StandardCharsets.UTF_8))) {
@@ -110,6 +93,14 @@ public class ExternalSort {
         }
     }
 
+    /**
+     * Maps requested names to their first matching header positions.
+     * Matching is exact and the requested priority order is preserved.
+     *
+     * @param columns column names to resolve
+     * @return zero-based column indices in the requested order
+     * @throws RuntimeException if a column is not found
+     */
     private int[] resolveColumnIndices(String[] columns) {
         int[] columnIndices = new int[columns.length];
 
@@ -130,6 +121,17 @@ public class ExternalSort {
         return columnIndices;
     }
 
+    /**
+     * Resolves one comparison mode per requested column.
+     * Explicit modes are case-insensitive; empty entries are ignored.
+     *
+     * @param columns  requested sorting columns
+     * @param typesCsv semicolon-separated modes, or null or blank for AUTO
+     * @return comparison modes in column priority order
+     * @throws IllegalArgumentException if the mode count differs from the column
+     *                                  count
+     *                                  or a mode is unknown
+     */
     private static Comparateur.Type[] resolveComparisonTypes(
             String[] columns, String typesCsv) {
 
@@ -172,12 +174,11 @@ public class ExternalSort {
     // ----- Sorting Logic -----
 
     /**
-     * Tri le fichier CSV en utilisant un tri externe (toutes les passes).
+     * Sorts the input in bounded-size fragments and writes output/sorted.csv.
+     * Replaces an existing output file when data rows are present. A header-only
+     * input leaves the output untouched. The input file is not modified.
      *
-     * Étapes :
-     * - Génère les fragments initiaux (niveau 0).
-     * - Puis fusionne par groupes de (M-1) fragments, niveau par niveau,
-     * jusqu'à obtenir un seul fragment (globalement trié).
+     * @throws IOException if reading, merging or writing fails
      */
     public void sort() throws IOException {
         int totalTuples = createInitialFragments();
@@ -198,15 +199,22 @@ public class ExternalSort {
 
     // --- Helper Methods ---
 
+    /**
+     * Merges successive levels until only one sorted fragment remains.
+     * Deletes the previous level after each completed merge pass, when possible.
+     *
+     * @param fragmentCount number of initial fragments (at least one)
+     * @return level containing the final sorted fragment
+     * @throws IOException if a merge fails
+     */
     private int mergeAllFragments(int fragmentCount) throws IOException {
         int level = 0;
         int currentFragmentCount = fragmentCount;
 
-        // Passes successives de fusion jusqu'à 1 fragment
         while (currentFragmentCount > 1) {
             int producedFragmentCount = 0;
 
-            // Fusion par groupes de (M-1) fragments
+            // Reserve one cache slot for output, leaving M - 1 input slots.
             for (int startIndex = 0; startIndex < currentFragmentCount; startIndex += (M - 1)) {
                 int groupSize = Math.min(M - 1, currentFragmentCount - startIndex);
 
@@ -242,21 +250,22 @@ public class ExternalSort {
     // ----- Initial Fragment Creation -----
 
     /**
-     * Crée les fragments initiaux triés à partir du fichier CSV initial.
-     * Chaque fragment est un fichier CSV contenant au plus M lignes triées.
-     * 
-     * @return le nombre TOTAL de n-uplets lus (hors entête)
-     * @throws IOException si une erreur de lecture ou d'écriture se produit
+     * Reads data rows in batches of at most M and writes sorted level-zero
+     * fragments.
+     * The header is excluded from the row count and written to each fragment.
+     *
+     * @return total number of data rows read
+     * @throws IOException if the input or a fragment cannot be read or written
      */
     private int createInitialFragments() throws IOException {
-        int totalTuples = 0; // demandé par l'énoncé Q9
-        int cacheSize = 0; // nb d'éléments actuellement dans le cache
-        int fragmentNumber = 0; // fragment_0_{fragmentNumber}.csv
+        int totalTuples = 0;
+        int cacheSize = 0;
+        int fragmentNumber = 0;
 
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(new FileInputStream(this.path), StandardCharsets.UTF_8))) {
 
-            reader.readLine(); // sauter l'entête
+            reader.readLine(); // The header is stored separately from data rows.
 
             String line;
             while ((line = reader.readLine()) != null) {
@@ -286,32 +295,18 @@ public class ExternalSort {
         saveCache(fragmentName, header, cacheSize);
     }
 
-    /**
-     * tri le cache entre les indices [0,(taille-1)]
-     * <p>
-     * - Arrays.sort(array,0,size ,comparator) permet de trier une partie d'un
-     * tableau
-     * </p>
-     * 
-     * @param size le nombre d'éléments à trier (<= M)
-     */
     private void sortCache(int size) {
         Arrays.sort(cache, 0, size, comparator);
     }
 
     /**
-     * sauvegarde le contenu du cache[0,size-1] dans un fichier CSV
-     * (avec taille <= M)
-     * 
-     * Etapes:
-     * -
-     * 
-     * @param path   le chemin du fichier CSV
-     * @param header la liste des noms de colonnes du fichier CSV
-     * @param size   le nombre d'éléments à sauvegarder (<= M)
-     * @throws IOException              si une erreur d'écriture dans le fichier se
-     *                                  produit
-     * @throws IllegalArgumentException si taille n'est pas dans l'intervalle [0,M]
+     * Writes the header and non-null rows from the occupied cache prefix.
+     *
+     * @param path   destination CSV file
+     * @param header column names to write first
+     * @param size   number of cache slots to inspect, from 0 to M inclusive
+     * @throws IllegalArgumentException if size is outside the permitted range
+     * @throws IOException              if writing fails
      */
     private void saveCache(String path, String[] header, int size) throws IOException {
 
@@ -319,10 +314,8 @@ public class ExternalSort {
             throw new IllegalArgumentException("taille doit etre dans l'intervalle [0, M]");
         }
         try (FileWriter writer = new FileWriter(path)) {
-            // Ecrire Entete
             writeCsvLine(writer, header);
 
-            // Ecrire premeir n(taille) ligne
             for (int i = 0; i < size; i++) {
                 if (cache[i] != null) {
                     writeCsvLine(writer, cache[i]);
@@ -334,20 +327,17 @@ public class ExternalSort {
     // ----- Fragment Merging -----
 
     /**
-     * Fusionne un groupe de fragments:
-     * fragment_{level}_{startIndex} ..
-     * fragment_{level}_{startIndex+fragmentCount-1}
-     * en un seul fragment:
-     * fragment_{level+1}_{outputIndex}
+     * Merges consecutive sorted fragments from one level into the next level.
+     * At most M - 1 input fragments are allowed because the last cache slot
+     * is reserved for output. Readers are closed even if merging fails.
      *
-     * Hypothèse locale : nombre <= M-1 (cache[M-1] sert de tampon).
-     *
-     * @param level         le niveau des fragments d'entrée
-     * @param startIndex    l'indice du premier fragment d'entrée à fusionner
-     * @param fragmentCount le nombre de fragments à fusionner (<= M-1)
-     * @param outputIndex   l'indice du fragment de sortie au niveau (niveau+1)
-     * @return 1 si au moins un n-uplet a été écrit, 0 sinon
-     * @throws IOException en cas d'erreur d'E/S
+     * @param level         input fragment level
+     * @param startIndex    index of the first input fragment
+     * @param fragmentCount number of input fragments
+     * @param outputIndex   index of the resulting fragment at the next level
+     * @return 1 if at least one data row was written, otherwise 0
+     * @throws IllegalArgumentException if fragmentCount exceeds M - 1
+     * @throws IOException              if reading or writing fails
      */
     private int mergeGroup(int level, int startIndex, int fragmentCount, int outputIndex) throws IOException {
         if (fragmentCount <= 0)
@@ -392,13 +382,22 @@ public class ExternalSort {
 
     private void loadFirstTuples(BufferedReader[] readers) throws IOException {
         for (int j = 0; j < readers.length; j++) {
-            readers[j].readLine(); // sauter l'entête du fragment d'entrée
+            readers[j].readLine(); // Each fragment repeats the header.
 
             String line = readers[j].readLine();
             cache[j] = (line == null) ? null : parseCsvLine(line);
         }
     }
 
+    /**
+     * Writes the smallest available tuple, then advances only its source reader.
+     * Assumes each input fragment is sorted and its first tuple is in the cache.
+     *
+     * @param readers input readers positioned after the currently cached tuples
+     * @param writer  output writer with the header already written
+     * @return 1 if any tuple was written, otherwise 0
+     * @throws IOException if reading or writing fails
+     */
     private int mergeTuples(BufferedReader[] readers, FileWriter writer)
             throws IOException {
 
@@ -410,13 +409,13 @@ public class ExternalSort {
             if (minIndex == -1)
                 break;
 
-            // Utiliser la dernière case du cache comme tampon
+            // Reserve the final cache slot for the output tuple.
             cache[M - 1] = cache[minIndex];
 
             writeCsvLine(writer, cache[M - 1]);
             wroteTuple = true;
 
-            // Avancer dans la source du minimum
+            // Only the source of the emitted tuple needs a new row.
             String line = readers[minIndex].readLine();
             cache[minIndex] = (line == null) ? null : parseCsvLine(line);
         }
@@ -424,6 +423,13 @@ public class ExternalSort {
         return wroteTuple ? 1 : 0;
     }
 
+    /**
+     * Finds the smallest non-null tuple among the active input slots.
+     * On equal keys, keeps the earlier fragment to preserve merge stability.
+     *
+     * @param fragmentCount number of active input slots to inspect
+     * @return index of the minimum tuple, or -1 if all inputs are exhausted
+     */
     private int findMinIndex(int fragmentCount) {
         int minIndex = -1;
 
@@ -456,10 +462,11 @@ public class ExternalSort {
     // ----- CSV Utilities -----
 
     /**
-     * Convertit une ligne CSV en un nuplet (tableau de String)
-     * 
-     * @param line la ligne CSV
-     * @return le nuplet (tableau de String)
+     * Splits a semicolon-separated line, preserves empty fields and trims values.
+     * Quoted fields containing semicolons are not supported.
+     *
+     * @param line CSV data row
+     * @return field values in their original order
      */
     public static String[] parseCsvLine(String line) {
         String[] values = line.split(";", -1);
@@ -469,11 +476,12 @@ public class ExternalSort {
     }
 
     /**
-     * écrit une ligne dans un fichier CSV pour les stocker les valeurs
-     * 
-     * @param writer le FileWriter du fichier CSV
-     * @param values le nuplet (tableau de String)
-     * @throws IOException si une erreur d'écriture dans le fichier se produit
+     * Writes a semicolon-separated row followed by a newline.
+     * Null fields are written as empty values; no CSV quoting is applied.
+     *
+     * @param writer destination writer
+     * @param values row to write
+     * @throws IOException if writing fails
      */
     private static void writeCsvLine(FileWriter writer, String[] values) throws IOException {
         StringBuilder lineBuilder = new StringBuilder();
@@ -511,23 +519,17 @@ public class ExternalSort {
         }
     }
 
-    /**
-     * Nom du fichier fragment pour un niveau et un numéro donné
-     * 
-     * @param level          le niveau de fusion
-     * @param fragmentNumber le numéro du fragment
-     * @return le nom du fichier fragment
-     */
     private String getFragmentName(int level, int fragmentNumber) {
         return runDir.resolve(String.format("fragment_%s_%s.csv", level, fragmentNumber)).toString();
     }
 
     /**
-     * Supprime les fragments d'un niveau avec journalisation et quelques
-     * tentatives.
-     * 
-     * @param level         le niveau des fragments à supprimer
-     * @param fragmentCount le nombre de fragments à supprimer
+     * Attempts to delete each fragment from a completed merge level up to three
+     * times.
+     * Logs a warning if a fragment remains on disk.
+     *
+     * @param level         merge level to clean up
+     * @param fragmentCount number of fragments in that level
      */
     private void deleteLevelFragments(int level, int fragmentCount) {
         for (int i = 0; i < fragmentCount; i++) {
@@ -537,7 +539,7 @@ public class ExternalSort {
                 deleted = temporaryFragment.delete();
                 if (deleted)
                     break;
-                // légère pause + GC pour éviter un verrouillage transitoire sous Windows
+                // Retry after a short pause and GC to mitigate transient Windows file locks.
                 System.gc();
                 try {
                     Thread.sleep(5);
@@ -561,17 +563,15 @@ public class ExternalSort {
     // ----- Comparator Demonstration -----
 
     /**
-     * Q4: Teste le comparateur avec une colonne (COM) puis avec deux colonnes (REG,
-     * COM).
+     * Demonstrates comparison by COM, then by REG and COM, using sample rows.
      */
     public static void testComparator() {
         String[] header = "CODREG;REG;CODDEP;CODARR;CODCAN;CODCOM;COM;PMUN;PCAP;PTOT".split(";");
 
-        // deux lignes de données
         String[] tuple1 = "84;Auvergne-Rhône-Alpes;01;1;04;009;Andert-et-Condon;326;9;335".split(";");
         String[] tuple2 = "84;Auvergne-Rhône-Alpes;01;1;10;010;Anglefort;1105;17;1122".split(";");
 
-        // --- Test avec une colonne (COM) ---
+        // Compare by COM.
         int comColumnIndex = -1;
         for (int i = 0; i < header.length; i++) {
             if (header[i].equals("COM")) {
@@ -585,7 +585,7 @@ public class ExternalSort {
                 "Comparaison avec COM : " + tuple1[comColumnIndex]
                         + (result1 < 0 ? " < " : result1 > 0 ? " > " : " == ") + tuple2[comColumnIndex]);
 
-        // --- Test avec deux colonnes (REG puis COM) ---
+        // Compare by REG, then COM.
         int regColumnIndex = -1;
         for (int i = 0; i < header.length; i++) {
             if (header[i].equals("REG")) {
