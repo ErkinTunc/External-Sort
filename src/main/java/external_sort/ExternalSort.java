@@ -180,8 +180,8 @@ public class ExternalSort {
      * jusqu'à obtenir un seul fragment (globalement trié).
      */
     public void sort() throws IOException {
-        int totalTuples = createInitialFragments(); // crée fragment_0_0.csv, fragment_0_1.csv, ...
-        int fragmentCount = (totalTuples + M - 1) / M; // ceil(totalTuples / M)
+        int totalTuples = createInitialFragments();
+        int fragmentCount = (totalTuples + M - 1) / M;
 
         System.out.println("[Tri externe] Niveau 0 généré.");
         System.out.println(" - N-uplets lus   : " + totalTuples);
@@ -189,42 +189,11 @@ public class ExternalSort {
         System.out.println(" - #fragments     : " + fragmentCount);
 
         if (fragmentCount == 0)
-            return; // rien à faire
+            return;
 
-        int level = 0;
-        int currentFragmentCount = fragmentCount;
+        int finalLevel = mergeAllFragments(fragmentCount);
 
-        // Passes successives de fusion jusqu'à 1 fragment
-        while (currentFragmentCount > 1) {
-            int producedFragmentCount = 0;
-
-            // Fusion par groupes de (M-1) fragments
-            for (int startIndex = 0; startIndex < currentFragmentCount; startIndex += (M - 1)) {
-                int groupSize = Math.min(M - 1, currentFragmentCount - startIndex);
-                // fragment_{level}_{startIndex .. startIndex+groupSize-1} ->
-                // fragment_{level+1}_{producedFragmentCount}
-                mergeGroup(level, startIndex, groupSize, producedFragmentCount);
-                producedFragmentCount++;
-            }
-
-            System.out.println(
-                    "[Fusion] Niveau " + (level + 1) + " : " + producedFragmentCount + " fragment(s) créé(s).");
-
-            // (Optionnel) Nettoyage : supprimer les fragments du niveau courant
-            deleteLevelFragments(level, currentFragmentCount);
-
-            // Passer au niveau suivant
-            level++;
-            currentFragmentCount = producedFragmentCount;
-
-        }
-
-        System.out.println("[Terminé] Fichier trié : " + getFragmentName(level, 0));
-        ensureOutputDir();
-        Path finalFragment = Paths.get(getFragmentName(level, 0));
-        Path finalOutput = outputDir.resolve("sorted.csv");
-        Files.copy(finalFragment, finalOutput, StandardCopyOption.REPLACE_EXISTING);
-        System.out.println("[Sortie] Fichier final : " + finalOutput.toString());
+        writeFinalOutput(finalLevel);
     }
 
     // -------------- Initial Fragment Creation -----------------
@@ -644,6 +613,49 @@ public class ExternalSort {
 
         for (int j = 0; j < Math.min(readers.length + 1, M); j++)
             cache[j] = null;
+    }
+
+    // --- Helperts: Sorting Logic --- 
+
+    private int mergeAllFragments(int fragmentCount) throws IOException {
+        int level = 0;
+        int currentFragmentCount = fragmentCount;
+
+        // Passes successives de fusion jusqu'à 1 fragment
+        while (currentFragmentCount > 1) {
+            int producedFragmentCount = 0;
+
+            // Fusion par groupes de (M-1) fragments
+            for (int startIndex = 0; startIndex < currentFragmentCount; startIndex += (M - 1)) {
+                int groupSize = Math.min(M - 1, currentFragmentCount - startIndex);
+
+                mergeGroup(level, startIndex, groupSize, producedFragmentCount);
+                producedFragmentCount++;
+            }
+
+            System.out.println(
+                    "[Fusion] Niveau " + (level + 1) + " : " + producedFragmentCount + " fragment(s) créé(s).");
+
+            deleteLevelFragments(level, currentFragmentCount);
+
+            level++;
+            currentFragmentCount = producedFragmentCount;
+        }
+
+        return level;
+    }
+
+    private void writeFinalOutput(int level) throws IOException {
+        System.out.println("[Terminé] Fichier trié : " + getFragmentName(level, 0));
+
+        ensureOutputDir();
+
+        Path finalFragment = Paths.get(getFragmentName(level, 0));
+        Path finalOutput = outputDir.resolve("sorted.csv");
+
+        Files.copy(finalFragment, finalOutput, StandardCopyOption.REPLACE_EXISTING);
+
+        System.out.println("[Sortie] Fichier final : " + finalOutput.toString());
     }
 
 }
