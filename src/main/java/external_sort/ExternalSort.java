@@ -401,8 +401,7 @@ public class ExternalSort {
             }
         } finally {
             closeReaders(readers);
-            Arrays.fill(cache, 0,
-                    Math.min(readers.length + 1, cacheCapacity), null);
+            Arrays.fill(cache, null);
         }
     }
 
