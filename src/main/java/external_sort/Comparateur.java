@@ -34,10 +34,10 @@ class Comparateur implements Comparator<String[]> {
     /**
      * Configures a comparison mode for each selected column.
      *
-     * @param columnIndices column indices in priority order
+     * @param columnIndices   column indices in priority order
      * @param comparisonTypes corresponding comparison modes
      * @throws IllegalArgumentException if either array is null
-     *         or their lengths differ
+     *                                  or their lengths differ
      */
     public Comparateur(int[] columnIndices, Type[] comparisonTypes) {
         if (columnIndices == null || comparisonTypes == null
@@ -105,7 +105,7 @@ class Comparateur implements Comparator<String[]> {
      *
      * @param value1 first normalized value
      * @param value2 second normalized value
-     * @param type comparison mode
+     * @param type   comparison mode
      * @return comparison result
      */
     private static int compareValues(String value1, String value2, Type type) {
@@ -129,9 +129,26 @@ class Comparateur implements Comparator<String[]> {
         return Long.compare(number1, number2);
     }
 
+    /**
+     * Orders numeric values before text values to ensure transitive ordering.
+     * Values of the same category are compared numerically or lexicographically.
+     *
+     * @param value1 first non-empty normalized value
+     * @param value2 second non-empty normalized value
+     * @return comparison result
+     */
     private static int compareNumericOrLexical(String value1, String value2) {
-        if (isNumeric(value1) && isNumeric(value2))
+        boolean firstIsNumeric = isNumeric(value1);
+        boolean secondIsNumeric = isNumeric(value2);
+
+        if (firstIsNumeric && secondIsNumeric)
             return compareNumeric(value1, value2);
+
+        if (firstIsNumeric)
+            return -1;
+
+        if (secondIsNumeric)
+            return 1;
 
         return value1.compareTo(value2);
     }
