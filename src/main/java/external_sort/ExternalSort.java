@@ -271,16 +271,17 @@ public class ExternalSort {
     }
 
     private void writeFinalOutput(int level) throws IOException {
-        System.out.println("[Terminé] Fichier trié : " + getFragmentName(level, 0));
+        Path finalFragment = getFragmentPath(level, 0);
+
+        System.out.println("[Terminé] Fichier trié : " + finalFragment);
 
         ensureOutputDir();
 
-        Path finalFragment = Paths.get(getFragmentName(level, 0));
         Path finalOutput = outputDir.resolve("sorted.csv");
 
         Files.copy(finalFragment, finalOutput, StandardCopyOption.REPLACE_EXISTING);
 
-        System.out.println("[Sortie] Fichier final : " + finalOutput.toString());
+        System.out.println("[Sortie] Fichier final : " + finalOutput);
     }
 
     // ----- Initial Fragment Creation -----
@@ -328,8 +329,8 @@ public class ExternalSort {
 
     private void saveSortedFragment(int cacheSize, int fragmentNumber) throws IOException {
         sortCache(cacheSize);
-        String fragmentName = getFragmentName(0, fragmentNumber);
-        saveCache(fragmentName, header, cacheSize);
+        Path fragmentPath = getFragmentPath(0, fragmentNumber);
+        saveCache(fragmentPath, header, cacheSize);
     }
 
     private void sortCache(int size) {
@@ -346,12 +347,13 @@ public class ExternalSort {
      * @throws IllegalArgumentException if size is outside the permitted range
      * @throws IOException              if writing fails
      */
-    private void saveCache(String path, String[] header, int size) throws IOException {
+    private void saveCache(Path path, String[] header, int size) throws IOException {
 
         if (size < 0 || size > cacheCapacity) {
             throw new IllegalArgumentException("taille doit etre dans l'intervalle [0, M]");
         }
-        try (FileWriter writer = new FileWriter(path)) {
+
+        try (FileWriter writer = new FileWriter(path.toFile())) {
             writeCsvLine(writer, header);
 
             for (int i = 0; i < size; i++) {
@@ -390,9 +392,9 @@ public class ExternalSort {
         try {
             openFragmentReaders(readers, level, startIndex);
 
-            String outputFragmentName = getFragmentName(level + 1, outputIndex);
+            Path outputFragmentPath = getFragmentPath(level + 1, outputIndex);
 
-            try (FileWriter writer = new FileWriter(outputFragmentName)) {
+            try (FileWriter writer = new FileWriter(outputFragmentPath.toFile())) {
                 writeCsvLine(writer, header);
                 loadFirstTuples(readers);
                 mergeTuples(readers, writer);
@@ -409,11 +411,11 @@ public class ExternalSort {
             throws IOException {
 
         for (int j = 0; j < readers.length; j++) {
-            String inputFragmentName = getFragmentName(level, startIndex + j);
+            Path inputFragmentPath = getFragmentPath(level, startIndex + j);
 
             readers[j] = new BufferedReader(
                     new InputStreamReader(
-                            new FileInputStream(inputFragmentName),
+                            new FileInputStream(inputFragmentPath.toFile()),
                             StandardCharsets.UTF_8));
         }
     }
@@ -543,16 +545,17 @@ public class ExternalSort {
         return directory;
     }
 
-    private static void ensureOutputDir() {
+    private void ensureOutputDir() {
         try {
-            Files.createDirectories(Paths.get("output"));
+            Files.createDirectories(outputDir);
         } catch (IOException e) {
             throw new RuntimeException("Impossible de créer le dossier output/", e);
         }
     }
 
-    private String getFragmentName(int level, int fragmentNumber) {
-        return runDir.resolve(String.format("fragment_%s_%s.csv", level, fragmentNumber)).toString();
+    private Path getFragmentPath(int level, int fragmentNumber) {
+        return runDir.resolve(
+                String.format("fragment_%s_%s.csv", level, fragmentNumber));
     }
 
     /**
@@ -565,7 +568,7 @@ public class ExternalSort {
      */
     private void deleteLevelFragments(int level, int fragmentCount) {
         for (int i = 0; i < fragmentCount; i++) {
-            File temporaryFragment = new File(getFragmentName(level, i));
+            File temporaryFragment = getFragmentPath(level, i).toFile();
             boolean deleted = false;
             for (int attempt = 0; attempt < 3 && temporaryFragment.exists(); attempt++) {
                 deleted = temporaryFragment.delete();
