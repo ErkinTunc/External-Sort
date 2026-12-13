@@ -205,6 +205,10 @@ public class ExternalSort {
         return comparator;
     }
 
+    Path getRunDir() {
+        return runDir;
+    }
+
     // ----- Sorting Logic -----
 
     /**

@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -278,5 +280,23 @@ class SortConfigurationTest extends ExternalSortTestSupport {
         assertArrayEquals(
                 new String[] { "Id", "City" },
                 sorter.getHeader());
+    }
+
+    // ----- Tests: Directory Isolation -----
+
+    @Test
+    @DisplayName("Create a unique run directory for each sorter")
+    void createUniqueRunDirectoryForEachSorter() throws IOException {
+        Path file = createCsv("Id;City\n1;Paris\n");
+
+        Set<Path> runDirectories = new HashSet<>();
+
+        for (int i = 0; i < 5; i++) {
+            ExternalSort sorter = new ExternalSort(
+                    file.toString(),
+                    new String[] { "City" });
+
+            assertTrue(runDirectories.add(sorter.getRunDir()));
+        }
     }
 }
